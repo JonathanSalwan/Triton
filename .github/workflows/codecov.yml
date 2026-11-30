@@ -4,7 +4,7 @@ on: [push, pull_request, workflow_dispatch]
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     strategy:
       matrix:
         python-version: [3.14]
@@ -25,6 +25,7 @@ jobs:
       - name: Install lcov
         run: |
           sudo apt-get install -y lcov
+          echo "check_data_consistency = 0" >> ~/.lcovrc
 
       - name: Compile Triton
         run: |

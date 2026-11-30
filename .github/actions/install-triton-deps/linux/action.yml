@@ -50,10 +50,10 @@ runs:
       shell: bash
 
     - name: Install LLVM
-      uses: KyleMayes/install-llvm-action@v2
-      with:
-        version: ${{ inputs.llvm-version }}
-        directory: ${{ runner.temp }}/llvm
+      run: |
+        sudo apt-get install -y llvm-${{ inputs.llvm-version }}-dev lld-${{ inputs.llvm-version }}
+        echo "LLVM_PATH=/usr/lib/llvm-${{ inputs.llvm-version }}" >> $GITHUB_ENV
+      shell: bash
 
     - name: Install z3
       run: |
