@@ -250,13 +250,10 @@ namespace triton {
       }
 
 
-      /* Returns a PyObject from a {32,64}-bits integer */
-      PyObject* PyLong_FromUint(triton::__uint value) {
-        #if defined(__i386) || defined(_M_IX86)
-        return PyInt_FromLong(static_cast<long>(value));
-        #else
-        PyLongObject* v;
-        triton::__uint t;
+      /* Returns a PyObject from an unsigned integer of any size */
+      template <typename T>
+      static PyObject* tt_PyLong_FromUnsigned(T value) {
+        T t;
         int ndigits = 0;
 
         // it is mandatory to let Python deal with small numbers (static objects)
@@ -270,16 +267,38 @@ namespace triton {
           t >>= PyLong_SHIFT;
         }
 
-        v = _PyLong_New(ndigits);
+        #if PY_VERSION_HEX >= 0x030E0000
+        digit* p = nullptr;
+        PyLongWriter* writer = PyLongWriter_Create(0, ndigits, reinterpret_cast<void**>(&p));
+        if (writer == nullptr)
+          return nullptr;
+        #else
+        PyLongObject* v = _PyLong_New(ndigits);
+        if (v == nullptr)
+          return nullptr;
         digit* p = tt_GET_OB_DIGIT(v);
         tt_SET_OB_DIGIT(v, ndigits);
+        #endif
 
         while (value) {
           *p++ = static_cast<digit>(value & PyLong_MASK);
           value >>= PyLong_SHIFT;
         }
 
-        return (PyObject*)v;
+        #if PY_VERSION_HEX >= 0x030E0000
+        return PyLongWriter_Finish(writer);
+        #else
+        return reinterpret_cast<PyObject*>(v);
+        #endif
+      }
+
+
+      /* Returns a PyObject from a {32,64}-bits integer */
+      PyObject* PyLong_FromUint(triton::__uint value) {
+        #if defined(__i386) || defined(_M_IX86)
+        return PyInt_FromLong(static_cast<long>(value));
+        #else
+        return tt_PyLong_FromUnsigned(value);
         #endif
       }
 
@@ -289,31 +308,7 @@ namespace triton {
         #if defined(__i386) || defined(_M_IX86)
         return PyInt_FromLong(static_cast<long>(value));
         #else
-        PyLongObject* v;
-        triton::usize t;
-        int ndigits = 0;
-
-        // it is mandatory to let Python deal with small numbers (static objects)
-        if (value <= std::numeric_limits<long>::max())
-          return PyInt_FromLong(static_cast<long>(value));
-
-        /* Count the number of Python digits. */
-        t = value;
-        while (t) {
-          ++ndigits;
-          t >>= PyLong_SHIFT;
-        }
-
-        v = _PyLong_New(ndigits);
-        digit* p = tt_GET_OB_DIGIT(v);
-        tt_SET_OB_DIGIT(v, ndigits);
-
-        while (value) {
-          *p++ = static_cast<digit>(value & PyLong_MASK);
-          value >>= PyLong_SHIFT;
-        }
-
-        return (PyObject*)v;
+        return tt_PyLong_FromUnsigned(value);
         #endif
       }
 
@@ -326,121 +321,25 @@ namespace triton {
 
       /* Returns a PyObject from a 64-bits integer */
       PyObject* PyLong_FromUint64(triton::uint64 value) {
-        PyLongObject* v;
-        triton::uint64 t;
-        int ndigits = 0;
-
-        // it is mandatory to let Python deal with small numbers (static objects)
-        if (value <= std::numeric_limits<long>::max())
-          return PyInt_FromLong(static_cast<long>(value));
-
-        /* Count the number of Python digits. */
-        t = value;
-        while (t) {
-          ++ndigits;
-          t >>= PyLong_SHIFT;
-        }
-
-        v = _PyLong_New(ndigits);
-        digit* p = tt_GET_OB_DIGIT(v);
-        tt_SET_OB_DIGIT(v, ndigits);
-
-        while (value) {
-          *p++ = static_cast<digit>(value & PyLong_MASK);
-          value >>= PyLong_SHIFT;
-        }
-
-        return (PyObject*)v;
+        return tt_PyLong_FromUnsigned(value);
       }
 
 
       /* Returns a PyObject from a 128-bits integer */
       PyObject* PyLong_FromUint128(triton::uint128 value) {
-        PyLongObject* v;
-        triton::uint128 t;
-        int ndigits = 0;
-
-        // it is mandatory to let Python deal with small numbers (static objects)
-        if (value <= std::numeric_limits<long>::max())
-          return PyInt_FromLong(static_cast<long>(value));
-
-        /* Count the number of Python digits. */
-        t = value;
-        while (t) {
-          ++ndigits;
-          t >>= PyLong_SHIFT;
-        }
-
-        v = _PyLong_New(ndigits);
-        digit* p = tt_GET_OB_DIGIT(v);
-        tt_SET_OB_DIGIT(v, ndigits);
-
-        while (value) {
-          *p++ = static_cast<digit>(value & PyLong_MASK);
-          value >>= PyLong_SHIFT;
-        }
-
-        return (PyObject*)v;
+        return tt_PyLong_FromUnsigned(value);
       }
 
 
       /* Returns a PyObject from a 256-bits integer */
       PyObject* PyLong_FromUint256(triton::uint256 value) {
-        PyLongObject* v;
-        triton::uint256 t;
-        int ndigits = 0;
-
-        // it is mandatory to let Python deal with small numbers (static objects)
-        if (value <= std::numeric_limits<long>::max())
-          return PyInt_FromLong(static_cast<long>(value));
-
-        /* Count the number of Python digits. */
-        t = value;
-        while (t) {
-          ++ndigits;
-          t >>= PyLong_SHIFT;
-        }
-
-        v = _PyLong_New(ndigits);
-        digit* p = tt_GET_OB_DIGIT(v);
-        tt_SET_OB_DIGIT(v, ndigits);
-
-        while (value) {
-          *p++ = static_cast<digit>(value & PyLong_MASK);
-          value >>= PyLong_SHIFT;
-        }
-
-        return (PyObject*)v;
+        return tt_PyLong_FromUnsigned(value);
       }
 
 
       /* Returns a PyObject from a 512-bits integer */
       PyObject* PyLong_FromUint512(triton::uint512 value) {
-        PyLongObject* v;
-        triton::uint512 t = 0;
-        int ndigits = 0;
-
-        // it is mandatory to let Python deal with small numbers (static objects)
-        if (value <= std::numeric_limits<long>::max())
-          return PyInt_FromLong(static_cast<long>(value));
-
-        /* Count the number of Python digits. */
-        t = value;
-        while (t) {
-          ++ndigits;
-          t >>= PyLong_SHIFT;
-        }
-
-        v = _PyLong_New(ndigits);
-        digit* p = tt_GET_OB_DIGIT(v);
-        tt_SET_OB_DIGIT(v, ndigits);
-
-        while (value) {
-          *p++ = static_cast<digit>(value & PyLong_MASK);
-          value >>= PyLong_SHIFT;
-        }
-
-        return (PyObject*)v;
+        return tt_PyLong_FromUnsigned(value);
       }
 
     }; /* python namespace */

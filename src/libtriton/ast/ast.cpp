@@ -314,9 +314,7 @@ namespace triton {
     std::string AbstractNode::str(void) const {
       std::stringstream s;
       s << this;
-      if (!s.str().empty())
-        return s.str();
-      return nullptr;
+      return s.str();
     }
 
 
