@@ -8,6 +8,8 @@
 #ifndef TRITON_X86SEMANTICS_H
 #define TRITON_X86SEMANTICS_H
 
+#include <functional>
+
 #include <triton/archEnums.hpp>
 #include <triton/architecture.hpp>
 #include <triton/dllexport.hpp>
@@ -41,6 +43,15 @@ namespace triton {
      *  \addtogroup x86
      *  @{
      */
+
+      //! A lane conversion of SSE: kind and formats (IEEE binary formats by exponent and fraction sizes).
+      struct SseConversion {
+        enum kind_e { FLOAT_TO_FLOAT, INT_TO_FLOAT } kind;
+        triton::uint32 srcExp;   //!< float source
+        triton::uint32 srcFrac;
+        triton::uint32 dstExp;   //!< float destination
+        triton::uint32 dstFrac;
+      };
 
       /*! \class x86Semantics
           \brief The x86 ISA semantics. */
@@ -96,6 +107,23 @@ namespace triton {
 
           //! Update the FPU x87 Tag Word (whenever an MMX register changes)
           void updateFTW(triton::arch::Instruction& inst, const triton::engines::symbolic::SharedSymbolicExpression& parent);
+
+          //! Converts `lanes` lanes of `src` (lane 0 lowest). Returns the result and the MXCSR exception flags (6 bits) it raises.
+          std::pair<triton::ast::SharedAbstractNode, triton::ast::SharedAbstractNode> sseConvertLanes(triton::arch::Instruction& inst, const SseConversion& conv,
+                                                                                                    const triton::ast::SharedAbstractNode& src,
+                                                                                                    triton::uint32 srcLaneSize, triton::uint32 lanes);
+
+          //! Packed conversion. A result narrower than the destination zeroes the bits above it in the destination operand; `merge` keeps them.
+          void ssePackedConvert_s(triton::arch::Instruction& inst, const SseConversion& conv, triton::uint32 srcLaneSize, triton::uint32 lanes,
+                                  bool merge, bool vex, const std::string& comment);
+
+          //! Scalar conversion into the low lane of an XMM register (legacy: the rest of the destination is kept; VEX: the rest of the first source).
+          void sseScalarConvert_s(triton::arch::Instruction& inst, const SseConversion& conv, triton::uint32 srcLaneSize, bool vex, const std::string& comment);
+
+          //! Writes a conversion result and ORs its exception flags into MXCSR (taint from `src`, MXCSR and `other`).
+          void sseWrite_s(triton::arch::Instruction& inst, triton::arch::OperandWrapper& dst, const triton::ast::SharedAbstractNode& node, bool vex,
+                          const triton::ast::SharedAbstractNode& flags, triton::arch::OperandWrapper& src, triton::arch::OperandWrapper* other,
+                          const std::string& comment);
 
           //! The AF semantics.
           void af_s(triton::arch::Instruction& inst,
@@ -631,6 +659,9 @@ namespace triton {
 
           //! The CWD semantics.
           void cwd_s(triton::arch::Instruction& inst);
+
+          //! The SSE, AVX and MMX conversions between integers, single and double precision values.
+          void sseConvert_s(triton::arch::Instruction& inst);
 
           //! The CWDE semantics.
           void cwde_s(triton::arch::Instruction& inst);
