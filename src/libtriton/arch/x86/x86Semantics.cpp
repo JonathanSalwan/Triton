@@ -93,9 +93,27 @@ CMPXCHG8B                    |            | Compare and Exchange 8 Bytes
 CPUID                        |            | CPU Identification
 CQO                          |            | Convert qword (rax) to oword (rdx:rax)
 CVTDQ2PD                     | sse2       | Convert Packed Doubleword Integers to Packed Double-Precision Floating-Point Values
+CVTDQ2PS                     | sse2       | Convert Packed Doubleword Integers to Packed Single-Precision Floating-Point Values
+CVTPD2DQ                     | sse2       | Convert Packed Double-Precision Floating-Point Values to Packed Doubleword Integers
+CVTPD2PI                     | sse2       | Convert Packed Double-Precision Floating-Point Values to Packed Dword Integers (MMX)
+CVTPD2PS                     | sse2       | Convert Packed Double-Precision Floating-Point Values to Packed Single-Precision Floating-Point Values
 CVTPI2PD                     | sse2       | Convert Packed Dword Integers (MMX) to Packed Double-Precision Floating-Point Values
+CVTPI2PS                     | sse1       | Convert Packed Dword Integers (MMX) to Packed Single-Precision Floating-Point Values
+CVTPS2DQ                     | sse2       | Convert Packed Single-Precision Floating-Point Values to Packed Doubleword Integers
 CVTPS2PD                     | sse2       | Convert Packed Single-Precision Floating-Point Values to Packed Double-Precision Floating-Point Values
+CVTPS2PI                     | sse1       | Convert Packed Single-Precision Floating-Point Values to Packed Dword Integers (MMX)
+CVTSD2SI                     | sse2       | Convert Scalar Double-Precision Floating-Point Value to Doubleword or Quadword Integer
+CVTSD2SS                     | sse2       | Convert Scalar Double-Precision Floating-Point Value to Scalar Single-Precision Floating-Point Value
+CVTSI2SD                     | sse2       | Convert Doubleword or Quadword Integer to Scalar Double-Precision Floating-Point Value
+CVTSI2SS                     | sse1       | Convert Doubleword or Quadword Integer to Scalar Single-Precision Floating-Point Value
 CVTSS2SD                     | sse2       | Convert Scalar Single-Precision Floating-Point Value to Scalar Double-Precision Floating-Point Value
+CVTSS2SI                     | sse1       | Convert Scalar Single-Precision Floating-Point Value to Doubleword or Quadword Integer
+CVTTPD2DQ                    | sse2       | Convert with Truncation Packed Double-Precision Floating-Point Values to Packed Doubleword Integers
+CVTTPD2PI                    | sse2       | Convert with Truncation Packed Double-Precision Floating-Point Values to Packed Dword Integers (MMX)
+CVTTPS2DQ                    | sse2       | Convert with Truncation Packed Single-Precision Floating-Point Values to Packed Doubleword Integers
+CVTTPS2PI                    | sse1       | Convert with Truncation Packed Single-Precision Floating-Point Values to Packed Dword Integers (MMX)
+CVTTSD2SI                    | sse2       | Convert with Truncation Scalar Double-Precision Floating-Point Value to Doubleword or Quadword Integer
+CVTTSS2SI                    | sse1       | Convert with Truncation Scalar Single-Precision Floating-Point Value to Doubleword or Quadword Integer
 CWD                          |            | Convert word (ax) to dword (dx:ax)
 CWDE                         |            | Convert word (ax) to dword (eax)
 DEC                          |            | Decrement by 1
@@ -355,8 +373,21 @@ UNPCKHPS                     | sse1       | Unpack and Interleave High Packed Si
 UNPCKLPD                     | sse2       | Unpack and Interleave Low Packed Double-Precision Floating-Point Values
 UNPCKLPS                     | sse1       | Unpack and Interleave Low Packed Single-Precision Floating-Point Values
 VCVTDQ2PD                    | avx        | VEX Convert Packed Doubleword Integers to Packed Double-Precision Floating-Point Values
+VCVTDQ2PS                    | avx        | VEX Convert Packed Doubleword Integers to Packed Single-Precision Floating-Point Values
+VCVTPD2DQ                    | avx        | VEX Convert Packed Double-Precision Floating-Point Values to Packed Doubleword Integers
+VCVTPD2PS                    | avx        | VEX Convert Packed Double-Precision Floating-Point Values to Packed Single-Precision Floating-Point Values
+VCVTPS2DQ                    | avx        | VEX Convert Packed Single-Precision Floating-Point Values to Packed Doubleword Integers
 VCVTPS2PD                    | avx        | VEX Convert Packed Single-Precision Floating-Point Values to Packed Double-Precision Floating-Point Values
+VCVTSD2SI                    | avx        | VEX Convert Scalar Double-Precision Floating-Point Value to Doubleword or Quadword Integer
+VCVTSD2SS                    | avx        | VEX Convert Scalar Double-Precision Floating-Point Value to Scalar Single-Precision Floating-Point Value
+VCVTSI2SD                    | avx        | VEX Convert Doubleword or Quadword Integer to Scalar Double-Precision Floating-Point Value
+VCVTSI2SS                    | avx        | VEX Convert Doubleword or Quadword Integer to Scalar Single-Precision Floating-Point Value
 VCVTSS2SD                    | avx        | VEX Convert Scalar Single-Precision Floating-Point Value to Scalar Double-Precision Floating-Point Value
+VCVTSS2SI                    | avx        | VEX Convert Scalar Single-Precision Floating-Point Value to Doubleword or Quadword Integer
+VCVTTPD2DQ                   | avx        | VEX Convert with Truncation Packed Double-Precision Floating-Point Values to Packed Doubleword Integers
+VCVTTPS2DQ                   | avx        | VEX Convert with Truncation Packed Single-Precision Floating-Point Values to Packed Doubleword Integers
+VCVTTSD2SI                   | avx        | VEX Convert with Truncation Scalar Double-Precision Floating-Point Value to Doubleword or Quadword Integer
+VCVTTSS2SI                   | avx        | VEX Convert with Truncation Scalar Single-Precision Floating-Point Value to Doubleword or Quadword Integer
 VERR                         |            | Set ZF=1 if segment specified with r/m16 can be read
 VERW                         |            | Set ZF=1 if segment specified with r/m16 can be written
 VEXTRACTI128                 | avx2       | VEX Extract Packed Integer Values
@@ -527,9 +558,27 @@ namespace triton {
           case ID_INS_CPUID:          this->cpuid_s(inst);        break;
           case ID_INS_CQO:            this->cqo_s(inst);          break;
           case ID_INS_CVTDQ2PD:       this->sseConvert_s(inst);   break;
+          case ID_INS_CVTDQ2PS:       this->sseConvert_s(inst);   break;
+          case ID_INS_CVTPD2DQ:       this->sseConvert_s(inst);   break;
+          case ID_INS_CVTPD2PI:       this->sseConvert_s(inst);   break;
+          case ID_INS_CVTPD2PS:       this->sseConvert_s(inst);   break;
           case ID_INS_CVTPI2PD:       this->sseConvert_s(inst);   break;
+          case ID_INS_CVTPI2PS:       this->sseConvert_s(inst);   break;
+          case ID_INS_CVTPS2DQ:       this->sseConvert_s(inst);   break;
           case ID_INS_CVTPS2PD:       this->sseConvert_s(inst);   break;
+          case ID_INS_CVTPS2PI:       this->sseConvert_s(inst);   break;
+          case ID_INS_CVTSD2SI:       this->sseConvert_s(inst);   break;
+          case ID_INS_CVTSD2SS:       this->sseConvert_s(inst);   break;
+          case ID_INS_CVTSI2SD:       this->sseConvert_s(inst);   break;
+          case ID_INS_CVTSI2SS:       this->sseConvert_s(inst);   break;
           case ID_INS_CVTSS2SD:       this->sseConvert_s(inst);   break;
+          case ID_INS_CVTSS2SI:       this->sseConvert_s(inst);   break;
+          case ID_INS_CVTTPD2DQ:      this->sseConvert_s(inst);   break;
+          case ID_INS_CVTTPD2PI:      this->sseConvert_s(inst);   break;
+          case ID_INS_CVTTPS2DQ:      this->sseConvert_s(inst);   break;
+          case ID_INS_CVTTPS2PI:      this->sseConvert_s(inst);   break;
+          case ID_INS_CVTTSD2SI:      this->sseConvert_s(inst);   break;
+          case ID_INS_CVTTSS2SI:      this->sseConvert_s(inst);   break;
           case ID_INS_CWD:            this->cwd_s(inst);          break;
           case ID_INS_CWDE:           this->cwde_s(inst);         break;
           case ID_INS_DEC:            this->dec_s(inst);          break;
@@ -789,8 +838,24 @@ namespace triton {
           case ID_INS_UNPCKLPD:       this->unpcklpd_s(inst);     break;
           case ID_INS_UNPCKLPS:       this->unpcklps_s(inst);     break;
           case ID_INS_VCVTDQ2PD:      this->sseConvert_s(inst);   break;
+          case ID_INS_VCVTDQ2PS:      this->sseConvert_s(inst);   break;
+          case ID_INS_VCVTPD2DQ:      this->sseConvert_s(inst);   break;
+          case ID_INS_VCVTPD2DQX:     this->sseConvert_s(inst);   break;
+          case ID_INS_VCVTPD2PS:      this->sseConvert_s(inst);   break;
+          case ID_INS_VCVTPD2PSX:     this->sseConvert_s(inst);   break;
+          case ID_INS_VCVTPS2DQ:      this->sseConvert_s(inst);   break;
           case ID_INS_VCVTPS2PD:      this->sseConvert_s(inst);   break;
+          case ID_INS_VCVTSD2SI:      this->sseConvert_s(inst);   break;
+          case ID_INS_VCVTSD2SS:      this->sseConvert_s(inst);   break;
+          case ID_INS_VCVTSI2SD:      this->sseConvert_s(inst);   break;
+          case ID_INS_VCVTSI2SS:      this->sseConvert_s(inst);   break;
           case ID_INS_VCVTSS2SD:      this->sseConvert_s(inst);   break;
+          case ID_INS_VCVTSS2SI:      this->sseConvert_s(inst);   break;
+          case ID_INS_VCVTTPD2DQ:     this->sseConvert_s(inst);   break;
+          case ID_INS_VCVTTPD2DQX:    this->sseConvert_s(inst);   break;
+          case ID_INS_VCVTTPS2DQ:     this->sseConvert_s(inst);   break;
+          case ID_INS_VCVTTSD2SI:     this->sseConvert_s(inst);   break;
+          case ID_INS_VCVTTSS2SI:     this->sseConvert_s(inst);   break;
           case ID_INS_VERR:           this->verr_s(inst);         break;
           case ID_INS_VERW:           this->verw_s(inst);         break;
           case ID_INS_VEXTRACTI128:   this->vextracti128_s(inst); break;
@@ -1568,12 +1633,51 @@ namespace triton {
           return sseRoundPack(b, sign, exponent, norm.first, b.equal(src, b.bv(0, size)), dstExp, dstFrac, ctrl);
         }
 
+        /* Converts an IEEE binary value to a signed integer of `size` bits, rounding with MXCSR.RC or truncating */
+        template <typename B> std::pair<typename B::Node, typename B::Node> sseFloatToInt(B& b, const typename B::Node& src, triton::uint32 srcExp, triton::uint32 srcFrac,
+                                                                                        triton::uint32 size, bool truncate, const SseControl<B>& ctrl) {
+          auto f        = sseUnpack(b, src, srcExp, srcFrac, ctrl.daz);
+          auto rc       = truncate ? b.bv(3, 2) : ctrl.rc;
+          auto negative = b.equal(f.sign, b.bv(1, 1));
+
+          /* Fixed point with srcFrac fraction bits: significand * 2^exponent */
+          auto width  = size + srcFrac + 2;
+          auto sig    = b.zx(width - srcFrac - 1, f.significand);
+          auto large  = b.bvslt(sseExp(b, size), f.exponent);
+          auto left   = b.bvsge(f.exponent, sseExp(b, 0));
+          auto lshift = b.zx(width - 16, b.ite(b.land({left, b.lnot(large)}), f.exponent, sseExp(b, 0)));
+          auto rshift = b.share(b.zx(width - 16, b.ite(left, sseExp(b, 0), b.bvneg(f.exponent))));
+          auto fixed  = b.share(b.ite(left, b.bvshl(sig, lshift), b.bvlshr(sig, rshift)));
+          auto lost   = b.distinct(b.bvand(sig, b.bvnot(b.bvshl(b.bvnot(b.bv(0, width)), rshift))), b.bv(0, width));
+
+          auto integer   = b.extract(width - 1, srcFrac, fixed);
+          auto round     = sseIsSet(b, fixed, srcFrac - 1);
+          auto sticky    = b.lor({sseAnySet(b, fixed, srcFrac - 2), lost});
+          auto up        = sseRoundUp(b, rc, negative, sseIsSet(b, integer, 0), round, sticky);
+          auto magnitude = b.share(b.bvadd(integer, b.ite(up, b.bv(1, size + 2), b.bv(0, size + 2))));
+
+          /* The integer indefinite value for a NaN or an out of range result */
+          triton::uint512 indefinite = triton::uint512(1) << (size - 1);
+          auto limit   = b.bv(indefinite, size + 2);
+          auto inRange = b.lor({b.land({negative, b.bvule(magnitude, limit)}), b.land({b.lnot(negative), b.bvult(magnitude, limit)})});
+          auto valid   = b.land({b.lnot(f.nan), b.lnot(f.inf), b.lnot(large), inRange});
+          auto low     = b.extract(size - 1, 0, magnitude);
+          auto number  = b.lnot(f.zero);
+
+          auto value = b.ite(f.zero, b.bv(0, size), b.ite(valid, b.ite(negative, b.bvneg(low), low), b.bv(indefinite, size)));
+          auto ie    = b.land({number, b.lnot(valid)});
+          auto pe    = b.land({number, valid, b.lor({round, sticky})});
+          return {b.share(value), b.share(sseFlags(b, &ie, nullptr, nullptr, nullptr, &pe))};
+        }
+
         /* Converts one lane */
         template <typename B> std::pair<typename B::Node, typename B::Node> sseConvertLane(B& b, const SseConversion& conv,
                                                                                          const typename B::Node& lane, const SseControl<B>& ctrl) {
           switch (conv.kind) {
             case SseConversion::INT_TO_FLOAT:
               return sseIntToFloat(b, lane, conv.dstExp, conv.dstFrac, ctrl);
+            case SseConversion::FLOAT_TO_INT:
+              return sseFloatToInt(b, lane, conv.srcExp, conv.srcFrac, conv.intSize, conv.truncate, ctrl);
             default:
               return sseFloatToFloat(b, lane, conv.srcExp, conv.srcFrac, conv.dstExp, conv.dstFrac, ctrl);
           }
@@ -1585,7 +1689,7 @@ namespace triton {
                                                                                                                 const triton::ast::SharedAbstractNode& src,
                                                                                                                 triton::uint32 srcLaneSize, triton::uint32 lanes) {
         auto mxcsr = this->symbolicEngine->getOperandAst(inst, triton::arch::OperandWrapper(this->architecture->getRegister(ID_REG_X86_MXCSR)));
-        auto dstLaneSize = conv.dstExp + conv.dstFrac + 1;
+        auto dstLaneSize = (conv.kind == SseConversion::FLOAT_TO_INT) ? conv.intSize : conv.dstExp + conv.dstFrac + 1;
 
         /* Concrete operands under a mode that keeps constants: compute the lanes instead of building their ASTs */
         if ((this->modes->isModeEnabled(triton::modes::CONSTANT_FOLDING) || this->modes->isModeEnabled(triton::modes::ONLY_ON_SYMBOLIZED)) &&
@@ -1693,6 +1797,15 @@ namespace triton {
         auto  node  = this->astCtxt->concat(this->astCtxt->extract(127, size, this->symbolicEngine->getOperandAst(inst, rest)), lane.first);
 
         this->sseWrite_s(inst, dst, node, vex, lane.second, src, &rest, comment);
+      }
+
+
+      void x86Semantics::sseScalarToGpr_s(triton::arch::Instruction& inst, const SseConversion& conv, triton::uint32 srcLaneSize, const std::string& comment) {
+        auto& dst  = inst.operands[0];
+        auto& src  = inst.operands[1];
+        auto  lane = this->sseConvertLanes(inst, conv, this->symbolicEngine->getOperandAst(inst, src), srcLaneSize, 1);
+
+        this->sseWrite_s(inst, dst, lane.first, false, lane.second, src, nullptr, comment);
       }
 
 
@@ -5897,9 +6010,16 @@ namespace triton {
         /* Lane conversions */
         const C singleToDouble = {C::FLOAT_TO_FLOAT, 8, 23, 11, 52};
         const C intToDouble    = {C::INT_TO_FLOAT, 0, 0, 11, 52};
+        const C doubleToSingle = {C::FLOAT_TO_FLOAT, 11, 52, 8, 23};
+        const C intToSingle    = {C::INT_TO_FLOAT, 0, 0, 8, 23};
+        auto singleToInt = [](triton::uint32 size, bool truncate) { return C{C::FLOAT_TO_INT, 8, 23, 0, 0, size, truncate}; };
+        auto doubleToInt = [](triton::uint32 size, bool truncate) { return C{C::FLOAT_TO_INT, 11, 52, 0, 0, size, truncate}; };
 
-        /* Lanes of a VEX packed form, from its destination */
+        /* Lanes of a VEX packed form, from its destination or its source; the size of an integer source */
         auto dstLanes  = [&](triton::uint32 laneSize) { return ops[0].getBitSize() / laneSize; };
+        auto srcLanes  = [&](triton::uint32 laneSize) { return ops[1].getBitSize() / laneSize; };
+        auto intSource = ops.back().getBitSize();
+        auto gpr       = ops[0].getBitSize();
 
         switch (inst.getType()) {
           /* Exact conversions */
@@ -5910,6 +6030,42 @@ namespace triton {
           case ID_INS_CVTDQ2PD:    this->ssePackedConvert_s(inst, intToDouble,    32, 2,            false, false, "CVTDQ2PD operation");   break;
           case ID_INS_VCVTDQ2PD:   this->ssePackedConvert_s(inst, intToDouble,    32, dstLanes(64), false, true,  "VCVTDQ2PD operation");  break;
           case ID_INS_CVTPI2PD:    this->ssePackedConvert_s(inst, intToDouble,    32, 2,            false, false, "CVTPI2PD operation");   break;
+
+          /* Rounded conversions */
+          case ID_INS_CVTPD2PS:    this->ssePackedConvert_s(inst, doubleToSingle, 64, 2,            false, false, "CVTPD2PS operation");   break;
+          case ID_INS_VCVTPD2PS:
+          case ID_INS_VCVTPD2PSX:  this->ssePackedConvert_s(inst, doubleToSingle, 64, srcLanes(64), false, true,  "VCVTPD2PS operation");  break;
+          case ID_INS_CVTSD2SS:    this->sseScalarConvert_s(inst, doubleToSingle, 64, false, "CVTSD2SS operation");                       break;
+          case ID_INS_VCVTSD2SS:   this->sseScalarConvert_s(inst, doubleToSingle, 64, true,  "VCVTSD2SS operation");                      break;
+          case ID_INS_CVTDQ2PS:    this->ssePackedConvert_s(inst, intToSingle,    32, 4,            false, false, "CVTDQ2PS operation");   break;
+          case ID_INS_VCVTDQ2PS:   this->ssePackedConvert_s(inst, intToSingle,    32, dstLanes(32), false, true,  "VCVTDQ2PS operation");  break;
+          case ID_INS_CVTPI2PS:    this->ssePackedConvert_s(inst, intToSingle,    32, 2,            true,  false, "CVTPI2PS operation");   break;
+          case ID_INS_CVTPS2DQ:    this->ssePackedConvert_s(inst, singleToInt(32, false), 32, 4,            false, false, "CVTPS2DQ operation");   break;
+          case ID_INS_VCVTPS2DQ:   this->ssePackedConvert_s(inst, singleToInt(32, false), 32, dstLanes(32), false, true,  "VCVTPS2DQ operation");  break;
+          case ID_INS_CVTTPS2DQ:   this->ssePackedConvert_s(inst, singleToInt(32, true),  32, 4,            false, false, "CVTTPS2DQ operation");  break;
+          case ID_INS_VCVTTPS2DQ:  this->ssePackedConvert_s(inst, singleToInt(32, true),  32, dstLanes(32), false, true,  "VCVTTPS2DQ operation"); break;
+          case ID_INS_CVTPS2PI:    this->ssePackedConvert_s(inst, singleToInt(32, false), 32, 2,            false, false, "CVTPS2PI operation");   break;
+          case ID_INS_CVTTPS2PI:   this->ssePackedConvert_s(inst, singleToInt(32, true),  32, 2,            false, false, "CVTTPS2PI operation");  break;
+          case ID_INS_CVTPD2DQ:    this->ssePackedConvert_s(inst, doubleToInt(32, false), 64, 2,            false, false, "CVTPD2DQ operation");   break;
+          case ID_INS_VCVTPD2DQ:
+          case ID_INS_VCVTPD2DQX:  this->ssePackedConvert_s(inst, doubleToInt(32, false), 64, srcLanes(64), false, true,  "VCVTPD2DQ operation");  break;
+          case ID_INS_CVTTPD2DQ:   this->ssePackedConvert_s(inst, doubleToInt(32, true),  64, 2,            false, false, "CVTTPD2DQ operation");  break;
+          case ID_INS_VCVTTPD2DQ:
+          case ID_INS_VCVTTPD2DQX: this->ssePackedConvert_s(inst, doubleToInt(32, true),  64, srcLanes(64), false, true,  "VCVTTPD2DQ operation"); break;
+          case ID_INS_CVTPD2PI:    this->ssePackedConvert_s(inst, doubleToInt(32, false), 64, 2,            false, false, "CVTPD2PI operation");   break;
+          case ID_INS_CVTTPD2PI:   this->ssePackedConvert_s(inst, doubleToInt(32, true),  64, 2,            false, false, "CVTTPD2PI operation");  break;
+          case ID_INS_CVTSI2SS:    this->sseScalarConvert_s(inst, intToSingle, intSource, false, "CVTSI2SS operation");                   break;
+          case ID_INS_VCVTSI2SS:   this->sseScalarConvert_s(inst, intToSingle, intSource, true,  "VCVTSI2SS operation");                  break;
+          case ID_INS_CVTSI2SD:    this->sseScalarConvert_s(inst, intToDouble, intSource, false, "CVTSI2SD operation");                   break;
+          case ID_INS_VCVTSI2SD:   this->sseScalarConvert_s(inst, intToDouble, intSource, true,  "VCVTSI2SD operation");                  break;
+          case ID_INS_CVTSS2SI:
+          case ID_INS_VCVTSS2SI:   this->sseScalarToGpr_s(inst, singleToInt(gpr, false), 32, "CVTSS2SI operation");                      break;
+          case ID_INS_CVTTSS2SI:
+          case ID_INS_VCVTTSS2SI:  this->sseScalarToGpr_s(inst, singleToInt(gpr, true),  32, "CVTTSS2SI operation");                     break;
+          case ID_INS_CVTSD2SI:
+          case ID_INS_VCVTSD2SI:   this->sseScalarToGpr_s(inst, doubleToInt(gpr, false), 64, "CVTSD2SI operation");                      break;
+          case ID_INS_CVTTSD2SI:
+          case ID_INS_VCVTTSD2SI:  this->sseScalarToGpr_s(inst, doubleToInt(gpr, true),  64, "CVTTSD2SI operation");                     break;
 
           default:
             throw triton::exceptions::Semantics("x86Semantics::sseConvert_s(): Invalid instruction.");
