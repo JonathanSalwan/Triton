@@ -46,11 +46,13 @@ namespace triton {
 
       //! A lane conversion of SSE: kind and formats (IEEE binary formats by exponent and fraction sizes).
       struct SseConversion {
-        enum kind_e { FLOAT_TO_FLOAT, INT_TO_FLOAT } kind;
+        enum kind_e { FLOAT_TO_FLOAT, INT_TO_FLOAT, FLOAT_TO_INT } kind;
         triton::uint32 srcExp;   //!< float source
         triton::uint32 srcFrac;
         triton::uint32 dstExp;   //!< float destination
         triton::uint32 dstFrac;
+        triton::uint32 intSize = 0;  //!< integer destination
+        bool truncate = false;       //!< toward zero instead of MXCSR.RC (integer destination)
       };
 
       /*! \class x86Semantics
@@ -119,6 +121,9 @@ namespace triton {
 
           //! Scalar conversion into the low lane of an XMM register (legacy: the rest of the destination is kept; VEX: the rest of the first source).
           void sseScalarConvert_s(triton::arch::Instruction& inst, const SseConversion& conv, triton::uint32 srcLaneSize, bool vex, const std::string& comment);
+
+          //! Scalar conversion into a general purpose register.
+          void sseScalarToGpr_s(triton::arch::Instruction& inst, const SseConversion& conv, triton::uint32 srcLaneSize, const std::string& comment);
 
           //! Writes a conversion result and ORs its exception flags into MXCSR (taint from `src`, MXCSR and `other`).
           void sseWrite_s(triton::arch::Instruction& inst, triton::arch::OperandWrapper& dst, const triton::ast::SharedAbstractNode& node, bool vex,
