@@ -54,8 +54,37 @@ namespace triton {
           child->parents.erase(this);
         }
       }
-      /* See #828: Release ownership before calling container destructor */
-      this->children.clear();
+
+      /*
+       * Releasing the last reference to a child destroys it from here, and a deep AST
+       * overflowed the stack (see #753). The children owned only by this node are detached
+       * and released in a loop instead, together with the AST of a reference whose
+       * expression dies with the reference.
+       */
+      std::vector<SharedAbstractNode> worklist;
+      worklist.swap(this->children);
+      while (!worklist.empty()) {
+        SharedAbstractNode node = std::move(worklist.back());
+        worklist.pop_back();
+
+        if (node == nullptr || node.use_count() != 1)
+          continue;
+
+        for (auto& child : node->children) {
+          if (child) {
+            child->parents.erase(node.get());
+            worklist.push_back(std::move(child));
+          }
+        }
+        node->children.clear();
+
+        if (node->type == REFERENCE_NODE) {
+          const auto& expr = reinterpret_cast<ReferenceNode*>(node.get())->getSymbolicExpression();
+          if (expr.use_count() == 1 && expr->getAst()) {
+            worklist.push_back(expr->getAst());
+          }
+        }
+      }
     }
 
 
@@ -382,9 +411,7 @@ namespace triton {
     std::string AbstractNode::str(void) const {
       std::stringstream s;
       s << this;
-      if (!s.str().empty())
-        return s.str();
-      return nullptr;
+      return s.str();
     }
 
 
@@ -582,6 +609,7 @@ namespace triton {
 
 
     BvaddNode::BvaddNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVADD_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -637,6 +665,7 @@ namespace triton {
 
 
     BvandNode::BvandNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVAND_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -692,6 +721,7 @@ namespace triton {
 
 
     BvashrNode::BvashrNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVASHR_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -779,6 +809,7 @@ namespace triton {
 
 
     BvlshrNode::BvlshrNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVLSHR_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -834,6 +865,7 @@ namespace triton {
 
 
     BvmulNode::BvmulNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVMUL_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -889,6 +921,7 @@ namespace triton {
 
 
     BvnandNode::BvnandNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVNAND_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -995,6 +1028,7 @@ namespace triton {
 
 
     BvnorNode::BvnorNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVNOR_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -1101,6 +1135,7 @@ namespace triton {
 
 
     BvorNode::BvorNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVOR_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -1160,6 +1195,7 @@ namespace triton {
 
 
     BvrolNode::BvrolNode(const SharedAbstractNode& expr, const SharedAbstractNode& rot): AbstractNode(BVROL_NODE, expr->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr);
       this->addChild(rot);
     }
@@ -1223,6 +1259,7 @@ namespace triton {
 
 
     BvrorNode::BvrorNode(const SharedAbstractNode& expr, const SharedAbstractNode& rot): AbstractNode(BVROR_NODE, expr->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr);
       this->addChild(rot);
     }
@@ -1282,6 +1319,7 @@ namespace triton {
 
 
     BvsdivNode::BvsdivNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVSDIV_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -1350,6 +1388,7 @@ namespace triton {
 
 
     BvsgeNode::BvsgeNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVSGE_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -1412,6 +1451,7 @@ namespace triton {
 
 
     BvsgtNode::BvsgtNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVSGT_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -1474,6 +1514,7 @@ namespace triton {
 
 
     BvshlNode::BvshlNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVSHL_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -1529,6 +1570,7 @@ namespace triton {
 
 
     BvsleNode::BvsleNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVSLE_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -1591,6 +1633,7 @@ namespace triton {
 
 
     BvsltNode::BvsltNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVSLT_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -1653,6 +1696,7 @@ namespace triton {
 
 
     BvsmodNode::BvsmodNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVSMOD_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -1719,6 +1763,7 @@ namespace triton {
 
 
     BvsremNode::BvsremNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVSREM_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -1785,6 +1830,7 @@ namespace triton {
 
 
     BvsubNode::BvsubNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVSUB_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -1840,6 +1886,7 @@ namespace triton {
 
 
     BvudivNode::BvudivNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVUDIV_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -1899,6 +1946,7 @@ namespace triton {
 
 
     BvugeNode::BvugeNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVUGE_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -1954,6 +2002,7 @@ namespace triton {
 
 
     BvugtNode::BvugtNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVUGT_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -2009,6 +2058,7 @@ namespace triton {
 
 
     BvuleNode::BvuleNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVULE_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -2064,6 +2114,7 @@ namespace triton {
 
 
     BvultNode::BvultNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVULT_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -2119,6 +2170,7 @@ namespace triton {
 
 
     BvuremNode::BvuremNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVUREM_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -2178,6 +2230,7 @@ namespace triton {
 
 
     BvxnorNode::BvxnorNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVXNOR_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -2233,6 +2286,7 @@ namespace triton {
 
 
     BvxorNode::BvxorNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(BVXOR_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -2393,6 +2447,7 @@ namespace triton {
 
 
     ConcatNode::ConcatNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(CONCAT_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -2505,6 +2560,7 @@ namespace triton {
 
 
     DistinctNode::DistinctNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(DISTINCT_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -2560,6 +2616,7 @@ namespace triton {
 
 
     EqualNode::EqualNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(EQUAL_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -2615,6 +2672,7 @@ namespace triton {
 
 
     ExtractNode::ExtractNode(triton::uint32 high, triton::uint32 low, const SharedAbstractNode& expr): AbstractNode(EXTRACT_NODE, expr->getContext()) {
+      this->children.reserve(3);
       this->addChild(this->ctxt->integer(high));
       this->addChild(this->ctxt->integer(low));
       this->addChild(expr);
@@ -2732,6 +2790,7 @@ namespace triton {
 
 
     IffNode::IffNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(IFF_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -2830,6 +2889,7 @@ namespace triton {
 
 
     IteNode::IteNode(const SharedAbstractNode& ifExpr, const SharedAbstractNode& thenExpr, const SharedAbstractNode& elseExpr): AbstractNode(ITE_NODE, ifExpr->getContext()) {
+      this->children.reserve(3);
       this->addChild(ifExpr);
       this->addChild(thenExpr);
       this->addChild(elseExpr);
@@ -2899,6 +2959,7 @@ namespace triton {
 
 
     LandNode::LandNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(LAND_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -2952,6 +3013,7 @@ namespace triton {
 
 
     LetNode::LetNode(std::string alias, const SharedAbstractNode& expr2, const SharedAbstractNode& expr3): AbstractNode(LET_NODE, expr2->getContext()) {
+      this->children.reserve(3);
       this->addChild(this->ctxt->string(alias));
       this->addChild(expr2);
       this->addChild(expr3);
@@ -3056,6 +3118,7 @@ namespace triton {
 
 
     LorNode::LorNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2): AbstractNode(LOR_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -3109,6 +3172,7 @@ namespace triton {
 
 
     LxorNode::LxorNode(const SharedAbstractNode& expr1, const SharedAbstractNode& expr2) : AbstractNode(LXOR_NODE, expr1->getContext()) {
+      this->children.reserve(2);
       this->addChild(expr1);
       this->addChild(expr2);
     }
@@ -3201,12 +3265,14 @@ namespace triton {
     /* ====== Select node */
 
     SelectNode::SelectNode(const SharedAbstractNode& array, triton::usize index): AbstractNode(SELECT_NODE, array->getContext()) {
+      this->children.reserve(2);
       this->addChild(array);
       this->addChild(this->ctxt->bv(index, triton::ast::getIndexSize(array)));
     }
 
 
     SelectNode::SelectNode(const SharedAbstractNode& array, const SharedAbstractNode& index): AbstractNode(SELECT_NODE, array->getContext()) {
+      this->children.reserve(2);
       this->addChild(array);
       this->addChild(index);
     }
@@ -3273,6 +3339,7 @@ namespace triton {
 
 
     StoreNode::StoreNode(const SharedAbstractNode& array, triton::usize index, const SharedAbstractNode& expr): AbstractNode(STORE_NODE, array->getContext()) {
+      this->children.reserve(3);
       this->addChild(array);
       this->addChild(this->ctxt->bv(index, triton::ast::getIndexSize(array)));
       this->addChild(expr);
@@ -3280,6 +3347,7 @@ namespace triton {
 
 
     StoreNode::StoreNode(const SharedAbstractNode& array, const SharedAbstractNode& index, const SharedAbstractNode& expr): AbstractNode(STORE_NODE, array->getContext()) {
+      this->children.reserve(3);
       this->addChild(array);
       this->addChild(index);
       this->addChild(expr);
@@ -3429,6 +3497,7 @@ namespace triton {
 
 
     SxNode::SxNode(triton::uint32 sizeExt, const SharedAbstractNode& expr): AbstractNode(SX_NODE, expr->getContext()) {
+      this->children.reserve(2);
       this->addChild(this->ctxt->integer(sizeExt));
       this->addChild(expr);
     }
@@ -3532,6 +3601,7 @@ namespace triton {
 
 
     ZxNode::ZxNode(triton::uint32 sizeExt, const SharedAbstractNode& expr): AbstractNode(ZX_NODE, expr->getContext()) {
+      this->children.reserve(2);
       this->addChild(this->ctxt->integer(sizeExt));
       this->addChild(expr);
     }

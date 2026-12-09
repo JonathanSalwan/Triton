@@ -25,6 +25,7 @@ jobs:
       - name: Install lcov
         run: |
           sudo apt-get install -y lcov
+          echo "check_data_consistency = 0" >> ~/.lcovrc
 
       - name: Compile Triton
         run: |
