@@ -92,6 +92,10 @@ CMPXCHG16B                   |            | Compare and Exchange 16 Bytes
 CMPXCHG8B                    |            | Compare and Exchange 8 Bytes
 CPUID                        |            | CPU Identification
 CQO                          |            | Convert qword (rax) to oword (rdx:rax)
+CVTDQ2PD                     | sse2       | Convert Packed Doubleword Integers to Packed Double-Precision Floating-Point Values
+CVTPI2PD                     | sse2       | Convert Packed Dword Integers (MMX) to Packed Double-Precision Floating-Point Values
+CVTPS2PD                     | sse2       | Convert Packed Single-Precision Floating-Point Values to Packed Double-Precision Floating-Point Values
+CVTSS2SD                     | sse2       | Convert Scalar Single-Precision Floating-Point Value to Scalar Double-Precision Floating-Point Value
 CWD                          |            | Convert word (ax) to dword (dx:ax)
 CWDE                         |            | Convert word (ax) to dword (eax)
 DEC                          |            | Decrement by 1
@@ -350,6 +354,9 @@ UNPCKHPD                     | sse2       | Unpack and Interleave High Packed Do
 UNPCKHPS                     | sse1       | Unpack and Interleave High Packed Single-Precision Floating-Point Values
 UNPCKLPD                     | sse2       | Unpack and Interleave Low Packed Double-Precision Floating-Point Values
 UNPCKLPS                     | sse1       | Unpack and Interleave Low Packed Single-Precision Floating-Point Values
+VCVTDQ2PD                    | avx        | VEX Convert Packed Doubleword Integers to Packed Double-Precision Floating-Point Values
+VCVTPS2PD                    | avx        | VEX Convert Packed Single-Precision Floating-Point Values to Packed Double-Precision Floating-Point Values
+VCVTSS2SD                    | avx        | VEX Convert Scalar Single-Precision Floating-Point Value to Scalar Double-Precision Floating-Point Value
 VERR                         |            | Set ZF=1 if segment specified with r/m16 can be read
 VERW                         |            | Set ZF=1 if segment specified with r/m16 can be written
 VEXTRACTI128                 | avx2       | VEX Extract Packed Integer Values
@@ -519,6 +526,10 @@ namespace triton {
           case ID_INS_CMPXCHG8B:      this->cmpxchg8b_s(inst);    break;
           case ID_INS_CPUID:          this->cpuid_s(inst);        break;
           case ID_INS_CQO:            this->cqo_s(inst);          break;
+          case ID_INS_CVTDQ2PD:       this->sseConvert_s(inst);   break;
+          case ID_INS_CVTPI2PD:       this->sseConvert_s(inst);   break;
+          case ID_INS_CVTPS2PD:       this->sseConvert_s(inst);   break;
+          case ID_INS_CVTSS2SD:       this->sseConvert_s(inst);   break;
           case ID_INS_CWD:            this->cwd_s(inst);          break;
           case ID_INS_CWDE:           this->cwde_s(inst);         break;
           case ID_INS_DEC:            this->dec_s(inst);          break;
@@ -777,6 +788,9 @@ namespace triton {
           case ID_INS_UNPCKHPS:       this->unpckhps_s(inst);     break;
           case ID_INS_UNPCKLPD:       this->unpcklpd_s(inst);     break;
           case ID_INS_UNPCKLPS:       this->unpcklps_s(inst);     break;
+          case ID_INS_VCVTDQ2PD:      this->sseConvert_s(inst);   break;
+          case ID_INS_VCVTPS2PD:      this->sseConvert_s(inst);   break;
+          case ID_INS_VCVTSS2SD:      this->sseConvert_s(inst);   break;
           case ID_INS_VERR:           this->verr_s(inst);         break;
           case ID_INS_VERW:           this->verw_s(inst);         break;
           case ID_INS_VEXTRACTI128:   this->vextracti128_s(inst); break;
@@ -1273,6 +1287,412 @@ namespace triton {
                               st4_taint | st5_taint | st6_taint | st7_taint;
 
         expr->isTainted = this->taintEngine->setTaintRegister(this->architecture->getRegister(ID_REG_X86_FTW), is_ftw_tainted);
+      }
+
+
+      namespace {
+        using triton::ast::SharedAbstractNode;
+
+        /* Builds the conversion semantics as AST nodes */
+        struct SseAst {
+          using Node = SharedAbstractNode;
+          triton::ast::SharedAstContext ast;
+          triton::engines::symbolic::SymbolicEngine* engine;
+          triton::arch::Instruction* inst;
+
+          /* A value used several times: its trees stay small behind a reference to a volatile expression */
+          Node share(const Node& a) { return this->ast->reference(this->engine->createSymbolicVolatileExpression(*this->inst, a, "SSE conversion step")); }
+
+          triton::uint32 size(const Node& a) { return a->getBitvectorSize(); }
+          Node bv(const triton::uint512& v, triton::uint32 s) { return this->ast->bv(v, s); }
+          Node extract(triton::uint32 h, triton::uint32 l, const Node& a) { return this->ast->extract(h, l, a); }
+          Node concat(const std::vector<Node>& v) { return this->ast->concat(v); }
+          Node zx(triton::uint32 n, const Node& a) { return this->ast->zx(n, a); }
+          Node ite(const Node& c, const Node& a, const Node& b) { return this->ast->ite(c, a, b); }
+          Node equal(const Node& a, const Node& b) { return this->ast->equal(a, b); }
+          Node distinct(const Node& a, const Node& b) { return this->ast->distinct(a, b); }
+          Node land(const std::vector<Node>& v) { return this->ast->land(v); }
+          Node lor(const std::vector<Node>& v) { return this->ast->lor(v); }
+          Node lnot(const Node& a) { return this->ast->lnot(a); }
+          Node bvadd(const Node& a, const Node& b) { return this->ast->bvadd(a, b); }
+          Node bvsub(const Node& a, const Node& b) { return this->ast->bvsub(a, b); }
+          Node bvneg(const Node& a) { return this->ast->bvneg(a); }
+          Node bvnot(const Node& a) { return this->ast->bvnot(a); }
+          Node bvand(const Node& a, const Node& b) { return this->ast->bvand(a, b); }
+          Node bvor(const Node& a, const Node& b) { return this->ast->bvor(a, b); }
+          Node bvshl(const Node& a, const Node& b) { return this->ast->bvshl(a, b); }
+          Node bvlshr(const Node& a, const Node& b) { return this->ast->bvlshr(a, b); }
+          Node bvslt(const Node& a, const Node& b) { return this->ast->bvslt(a, b); }
+          Node bvsge(const Node& a, const Node& b) { return this->ast->bvsge(a, b); }
+          Node bvult(const Node& a, const Node& b) { return this->ast->bvult(a, b); }
+          Node bvule(const Node& a, const Node& b) { return this->ast->bvule(a, b); }
+          Node bvuge(const Node& a, const Node& b) { return this->ast->bvuge(a, b); }
+        };
+
+        /* Computes the same semantics on concrete values (a logical value is one bit) */
+        struct SseConcrete {
+          struct Node {
+            triton::uint512 v;
+            triton::uint32 s;
+          };
+
+          static triton::uint512 mask(triton::uint32 s) { return (triton::uint512(1) << s) - 1; }
+          static bool negative(const Node& a) { return ((a.v >> (a.s - 1)) & 1) != 0; }
+          static Node make(const triton::uint512& v, triton::uint32 s) { return Node{v & mask(s), s}; }
+          static Node truth(bool b) { return Node{triton::uint512(b ? 1 : 0), 1}; }
+
+          Node share(const Node& a) { return a; }
+
+          triton::uint32 size(const Node& a) { return a.s; }
+          Node bv(const triton::uint512& v, triton::uint32 s) { return make(v, s); }
+          Node extract(triton::uint32 h, triton::uint32 l, const Node& a) { return make(a.v >> l, h - l + 1); }
+          Node concat(const std::vector<Node>& v) {
+            Node r{0, 0};
+            for (const auto& n : v) { r.v = (r.v << n.s) | n.v; r.s += n.s; }
+            return r;
+          }
+          Node zx(triton::uint32 n, const Node& a) { return Node{a.v, a.s + n}; }
+          Node ite(const Node& c, const Node& a, const Node& b) { return c.v != 0 ? a : b; }
+          Node equal(const Node& a, const Node& b) { return truth(a.v == b.v); }
+          Node distinct(const Node& a, const Node& b) { return truth(a.v != b.v); }
+          Node land(const std::vector<Node>& v) { for (const auto& n : v) if (n.v == 0) return truth(false); return truth(true); }
+          Node lor(const std::vector<Node>& v) { for (const auto& n : v) if (n.v != 0) return truth(true); return truth(false); }
+          Node lnot(const Node& a) { return truth(a.v == 0); }
+          Node bvadd(const Node& a, const Node& b) { return make(a.v + b.v, a.s); }
+          Node bvsub(const Node& a, const Node& b) { return make(a.v - b.v, a.s); }
+          Node bvneg(const Node& a) { return make(triton::uint512(0) - a.v, a.s); }
+          Node bvnot(const Node& a) { return Node{a.v ^ mask(a.s), a.s}; }
+          Node bvand(const Node& a, const Node& b) { return Node{a.v & b.v, a.s}; }
+          Node bvor(const Node& a, const Node& b) { return Node{a.v | b.v, a.s}; }
+          Node bvshl(const Node& a, const Node& b) { return b.v >= a.s ? Node{0, a.s} : make(a.v << static_cast<triton::uint32>(b.v), a.s); }
+          Node bvlshr(const Node& a, const Node& b) { return b.v >= a.s ? Node{0, a.s} : Node{a.v >> static_cast<triton::uint32>(b.v), a.s}; }
+          Node bvslt(const Node& a, const Node& b) { return truth(negative(a) != negative(b) ? negative(a) : a.v < b.v); }
+          Node bvsge(const Node& a, const Node& b) { return lnot(bvslt(a, b)); }
+          Node bvult(const Node& a, const Node& b) { return truth(a.v < b.v); }
+          Node bvule(const Node& a, const Node& b) { return truth(a.v <= b.v); }
+          Node bvuge(const Node& a, const Node& b) { return truth(a.v >= b.v); }
+        };
+
+        /* The MXCSR fields a conversion reads */
+        template <typename B> struct SseControl {
+          typename B::Node rc;  /* 2 bits: 0 to nearest even, 1 down, 2 up, 3 toward zero */
+          typename B::Node daz; /* logical */
+          typename B::Node ftz; /* logical */
+        };
+
+        template <typename B> SseControl<B> sseControl(B& b, const typename B::Node& mxcsr) {
+          SseControl<B> ctrl;
+          ctrl.rc  = b.extract(14, 13, mxcsr);
+          ctrl.daz = b.equal(b.extract(6, 6, mxcsr), b.bv(1, 1));
+          ctrl.ftz = b.equal(b.extract(15, 15, mxcsr), b.bv(1, 1));
+          return ctrl;
+        }
+
+        /* A signed 16-bit constant (exponents) */
+        template <typename B> typename B::Node sseExp(B& b, triton::sint32 value) {
+          return b.bv(static_cast<triton::uint32>(value) & 0xffff, 16);
+        }
+
+        /* Whether the bit `index` of `node` is set */
+        template <typename B> typename B::Node sseIsSet(B& b, const typename B::Node& node, triton::uint32 index) {
+          return b.equal(b.extract(index, index, node), b.bv(1, 1));
+        }
+
+        /* Whether the bits `high` to 0 of `node` are not all zero */
+        template <typename B> typename B::Node sseAnySet(B& b, const typename B::Node& node, triton::uint32 high) {
+          return b.distinct(b.extract(high, 0, node), b.bv(0, high + 1));
+        }
+
+        /* The MXCSR exception flags IE, DE, ZE, OE, UE and PE (bits 0 to 5) from logical nodes (nullptr: clear) */
+        template <typename B> typename B::Node sseFlags(B& b, const typename B::Node* ie, const typename B::Node* de,
+                                                        const typename B::Node* oe, const typename B::Node* ue, const typename B::Node* pe) {
+          auto bit = [&](const typename B::Node* cond) { return cond ? b.ite(*cond, b.bv(1, 1), b.bv(0, 1)) : b.bv(0, 1); };
+          return b.concat({bit(pe), bit(ue), bit(oe), b.bv(0, 1), bit(de), bit(ie)});
+        }
+
+        /* Shifts the leading one of a non-zero value up to its top bit. Returns the value and the shift (16 bits). */
+        template <typename B> std::pair<typename B::Node, typename B::Node> sseNormalize(B& b, typename B::Node value) {
+          auto size  = b.size(value);
+          auto count = b.bv(0, 16);
+          triton::uint32 step = 1;
+
+          while (step * 2 < size)
+            step *= 2;
+
+          for (; step; step >>= 1) {
+            auto zero = b.equal(b.extract(size - 1, size - step, value), b.bv(0, step));
+            value = b.share(b.ite(zero, b.bvshl(value, b.bv(step, size)), value));
+            count = b.share(b.ite(zero, b.bvadd(count, b.bv(step, 16)), count));
+          }
+
+          return {value, count};
+        }
+
+        /* Whether rounding adds one unit in the last place */
+        template <typename B> typename B::Node sseRoundUp(B& b, const typename B::Node& rc, const typename B::Node& negative,
+                                                          const typename B::Node& lsb, const typename B::Node& round, const typename B::Node& sticky) {
+          auto inexact = b.lor({round, sticky});
+          return b.lor({
+            b.land({b.equal(rc, b.bv(0, 2)), round, b.lor({sticky, lsb})}),
+            b.land({b.equal(rc, b.bv(1, 2)), negative, inexact}),
+            b.land({b.equal(rc, b.bv(2, 2)), b.lnot(negative), inexact})
+          });
+        }
+
+        /* An IEEE binary value split in its parts. The significand has its leading one at its top bit (a subnormal is
+           normalized) and the exponent (signed, 16 bits) is the one of that bit; both are undefined for a zero. */
+        template <typename B> struct SseFloat {
+          typename B::Node sign;        /* 1 bit */
+          typename B::Node nan;
+          typename B::Node snan;
+          typename B::Node inf;
+          typename B::Node zero;        /* a zero, or a subnormal when DAZ is set */
+          typename B::Node denormal;    /* a subnormal when DAZ is clear */
+          typename B::Node exponent;
+          typename B::Node significand; /* fraction size + 1 bits */
+        };
+
+        template <typename B> SseFloat<B> sseUnpack(B& b, const typename B::Node& value, triton::uint32 expSize, triton::uint32 fracSize, const typename B::Node& daz) {
+          triton::sint32 bias = (1 << (expSize - 1)) - 1;
+          auto exp       = b.extract(expSize + fracSize - 1, fracSize, value);
+          auto frac      = b.extract(fracSize - 1, 0, value);
+          auto expZero   = b.equal(exp, b.bv(0, expSize));
+          auto expOnes   = b.equal(exp, b.bv((1 << expSize) - 1, expSize));
+          auto fracZero  = b.equal(frac, b.bv(0, fracSize));
+          auto subnormal = b.land({expZero, b.lnot(fracZero)});
+          auto norm      = sseNormalize(b, b.zx(1, frac));
+
+          SseFloat<B> f;
+          f.sign        = b.extract(expSize + fracSize, expSize + fracSize, value);
+          f.nan         = b.land({expOnes, b.lnot(fracZero)});
+          f.snan        = b.land({f.nan, b.lnot(sseIsSet(b, frac, fracSize - 1))});
+          f.inf         = b.land({expOnes, fracZero});
+          f.zero        = b.lor({b.land({expZero, fracZero}), b.land({subnormal, daz})});
+          f.denormal    = b.land({subnormal, b.lnot(daz)});
+          f.significand = b.share(b.ite(expZero, norm.first, b.concat({b.bv(1, 1), frac})));
+          f.exponent    = b.share(b.ite(expZero, b.bvsub(sseExp(b, 1 - bias), norm.second), b.bvsub(b.zx(16 - expSize, exp), sseExp(b, bias))));
+          return f;
+        }
+
+        /* Rounds sign * significand * 2^exponent (as in SseFloat) to a binary format the way SSE does with masked
+           exceptions: tininess is detected after rounding, FTZ flushes a tiny result to zero (UE and PE), an overflow
+           gives an infinity or the largest finite value depending on the rounding. Returns the value and its flags. */
+        template <typename B> std::pair<typename B::Node, typename B::Node> sseRoundPack(B& b, const typename B::Node& sign,
+                                                                                       const typename B::Node& exponent, typename B::Node sig,
+                                                                                       const typename B::Node& zero, triton::uint32 expSize,
+                                                                                       triton::uint32 fracSize, const SseControl<B>& ctrl) {
+          triton::sint32 bias = (1 << (expSize - 1)) - 1;
+          triton::sint32 emin = 1 - bias;
+          auto negative = b.equal(sign, b.bv(1, 1));
+
+          /* Room for the kept bits, the round bit and one sticky bit */
+          auto width = std::max(b.size(sig), fracSize + 3);
+          if (b.size(sig) < width)
+            sig = b.concat({sig, b.bv(0, width - b.size(sig))});
+
+          /* Below the normal range the significand moves right; the bits shifted out are sticky */
+          auto subnormal = b.bvslt(exponent, sseExp(b, emin));
+          auto shift     = b.share(b.zx(width - 16, b.ite(subnormal, b.bvsub(sseExp(b, emin), exponent), sseExp(b, 0))));
+          auto shifted   = b.share(b.bvlshr(sig, shift));
+          auto lost      = b.distinct(b.bvand(sig, b.bvnot(b.bvshl(b.bvnot(b.bv(0, width)), shift))), b.bv(0, width));
+          auto kept      = b.extract(width - 1, width - 1 - fracSize, shifted);
+          auto round     = sseIsSet(b, shifted, width - 2 - fracSize);
+          auto sticky    = b.lor({sseAnySet(b, shifted, width - 3 - fracSize), lost});
+          auto up        = sseRoundUp(b, ctrl.rc, negative, sseIsSet(b, kept, 0), round, sticky);
+          auto inexact   = b.lor({round, sticky});
+
+          /* Exponent field plus significand: a carry out of the significand increments the exponent, and a subnormal
+             that rounds up to the smallest normal gets its exponent field */
+          auto size   = fracSize + 18;
+          auto biased = b.ite(subnormal, sseExp(b, 0), b.bvadd(exponent, sseExp(b, bias - 1)));
+          auto mag    = b.share(b.bvadd(b.bvshl(b.zx(size - 16, biased), b.bv(fracSize, size)),
+                                        b.bvadd(b.zx(size - fracSize - 1, kept), b.ite(up, b.bv(1, size), b.bv(0, size)))));
+
+          /* Overflow */
+          auto infinity   = b.bv(((static_cast<triton::uint64>(1) << expSize) - 1) << fracSize, size);
+          auto overflow   = b.bvuge(mag, infinity);
+          auto toInfinity = b.lor({
+            b.equal(ctrl.rc, b.bv(0, 2)),
+            b.land({b.equal(ctrl.rc, b.bv(1, 2)), negative}),
+            b.land({b.equal(ctrl.rc, b.bv(2, 2)), b.lnot(negative)})
+          });
+
+          /* Tininess after rounding: below 2^emin once rounded with an unbounded exponent */
+          auto keptN = b.extract(width - 1, width - 1 - fracSize, sig);
+          auto carry = b.land({
+            b.equal(keptN, b.bvnot(b.bv(0, fracSize + 1))),
+            sseRoundUp(b, ctrl.rc, negative, sseIsSet(b, keptN, 0), sseIsSet(b, sig, width - 2 - fracSize), sseAnySet(b, sig, width - 3 - fracSize))
+          });
+          auto tiny = b.land({b.lnot(zero), b.lor({
+            b.bvslt(exponent, sseExp(b, emin - 1)),
+            b.land({b.equal(exponent, sseExp(b, emin - 1)), b.lnot(carry)})
+          })});
+          auto flush = b.land({ctrl.ftz, tiny});
+
+          auto result = b.ite(flush, b.bv(0, size), b.ite(overflow, b.ite(toInfinity, infinity, b.bvsub(infinity, b.bv(1, size))), mag));
+          auto value  = b.concat({sign, b.ite(zero, b.bv(0, expSize + fracSize), b.extract(expSize + fracSize - 1, 0, result))});
+          auto number = b.lnot(zero);
+          auto oe     = b.land({number, overflow});
+          auto ue     = b.lor({flush, b.land({tiny, inexact})});
+          auto pe     = b.land({number, b.lor({inexact, overflow, flush})});
+          return {b.share(value), b.share(sseFlags(b, nullptr, nullptr, &oe, &ue, &pe))};
+        }
+
+        /* Converts an IEEE binary value to another binary format */
+        template <typename B> std::pair<typename B::Node, typename B::Node> sseFloatToFloat(B& b, const typename B::Node& src, triton::uint32 srcExp, triton::uint32 srcFrac,
+                                                                                          triton::uint32 dstExp, triton::uint32 dstFrac, const SseControl<B>& ctrl) {
+          auto f      = sseUnpack(b, src, srcExp, srcFrac, ctrl.daz);
+          auto number = sseRoundPack(b, f.sign, f.exponent, f.significand, f.zero, dstExp, dstFrac, ctrl);
+          auto ones   = b.bv((1 << dstExp) - 1, dstExp);
+
+          /* A NaN keeps its sign and the top of its payload, and becomes quiet */
+          auto quiet = dstFrac > srcFrac
+            ? b.concat({f.sign, ones, b.bv(1, 1), b.extract(srcFrac - 2, 0, src), b.bv(0, dstFrac - srcFrac)})
+            : b.concat({f.sign, ones, b.bv(1, 1), b.extract(srcFrac - 2, srcFrac - dstFrac, src)});
+          auto infinity = b.concat({f.sign, ones, b.bv(0, dstFrac)});
+
+          auto value = b.ite(f.nan, quiet, b.ite(f.inf, infinity, number.first));
+          auto flags = b.ite(f.nan, sseFlags(b, &f.snan, nullptr, nullptr, nullptr, nullptr),
+                       b.ite(f.inf, b.bv(0, 6), b.bvor(number.second, sseFlags(b, nullptr, &f.denormal, nullptr, nullptr, nullptr))));
+          return {value, flags};
+        }
+
+        /* Converts a signed integer to an IEEE binary format */
+        template <typename B> std::pair<typename B::Node, typename B::Node> sseIntToFloat(B& b, const typename B::Node& src, triton::uint32 dstExp, triton::uint32 dstFrac,
+                                                                                        const SseControl<B>& ctrl) {
+          auto size     = b.size(src);
+          auto sign     = b.extract(size - 1, size - 1, src);
+          auto negative = b.equal(sign, b.bv(1, 1));
+          auto norm     = sseNormalize(b, b.share(b.ite(negative, b.bvneg(src), src)));
+          auto exponent = b.bvsub(sseExp(b, size - 1), norm.second);
+          return sseRoundPack(b, sign, exponent, norm.first, b.equal(src, b.bv(0, size)), dstExp, dstFrac, ctrl);
+        }
+
+        /* Converts one lane */
+        template <typename B> std::pair<typename B::Node, typename B::Node> sseConvertLane(B& b, const SseConversion& conv,
+                                                                                         const typename B::Node& lane, const SseControl<B>& ctrl) {
+          switch (conv.kind) {
+            case SseConversion::INT_TO_FLOAT:
+              return sseIntToFloat(b, lane, conv.dstExp, conv.dstFrac, ctrl);
+            default:
+              return sseFloatToFloat(b, lane, conv.srcExp, conv.srcFrac, conv.dstExp, conv.dstFrac, ctrl);
+          }
+        }
+      }
+
+
+      std::pair<triton::ast::SharedAbstractNode, triton::ast::SharedAbstractNode> x86Semantics::sseConvertLanes(triton::arch::Instruction& inst, const SseConversion& conv,
+                                                                                                                const triton::ast::SharedAbstractNode& src,
+                                                                                                                triton::uint32 srcLaneSize, triton::uint32 lanes) {
+        auto mxcsr = this->symbolicEngine->getOperandAst(inst, triton::arch::OperandWrapper(this->architecture->getRegister(ID_REG_X86_MXCSR)));
+        auto dstLaneSize = conv.dstExp + conv.dstFrac + 1;
+
+        /* Concrete operands under a mode that keeps constants: compute the lanes instead of building their ASTs */
+        if ((this->modes->isModeEnabled(triton::modes::CONSTANT_FOLDING) || this->modes->isModeEnabled(triton::modes::ONLY_ON_SYMBOLIZED)) &&
+            !src->isSymbolized() && !mxcsr->isSymbolized()) {
+          SseConcrete b;
+          auto ctrl  = sseControl(b, b.bv(mxcsr->evaluate(), mxcsr->getBitvectorSize()));
+          auto value = src->evaluate();
+          triton::uint512 result = 0;
+          triton::uint512 flags  = 0;
+          for (triton::uint32 i = 0; i < lanes; i++) {
+            auto lane = sseConvertLane(b, conv, b.bv(value >> (i * srcLaneSize), srcLaneSize), ctrl);
+            result |= lane.first.v << (i * dstLaneSize);
+            flags  |= lane.second.v;
+          }
+          return {this->astCtxt->bv(result, lanes * dstLaneSize), this->astCtxt->bv(flags, 6)};
+        }
+
+        /* Lane 0 is the lowest */
+        SseAst b{this->astCtxt, this->symbolicEngine, &inst};
+        auto ctrl = sseControl(b, mxcsr);
+        std::vector<triton::ast::SharedAbstractNode> chunks;
+        auto flags = this->astCtxt->bv(0, 6);
+        for (triton::uint32 i = lanes; i-- > 0;) {
+          auto lane = sseConvertLane(b, conv, this->astCtxt->extract((i + 1) * srcLaneSize - 1, i * srcLaneSize, src), ctrl);
+          chunks.push_back(lane.first);
+          flags = this->astCtxt->bvor(flags, lane.second);
+        }
+        return {this->astCtxt->concat(chunks), flags};
+      }
+
+
+      void x86Semantics::sseWrite_s(triton::arch::Instruction& inst, triton::arch::OperandWrapper& dst, const triton::ast::SharedAbstractNode& node, bool vex,
+                                    const triton::ast::SharedAbstractNode& flags, triton::arch::OperandWrapper& src, triton::arch::OperandWrapper* other,
+                                    const std::string& comment) {
+        auto mxcsr    = triton::arch::OperandWrapper(this->architecture->getRegister(ID_REG_X86_MXCSR));
+        auto mxcsrAst = this->symbolicEngine->getOperandAst(inst, mxcsr);
+
+        /* An unmasked SIMD exception (#XM) is not modeled */
+        auto masks = static_cast<triton::uint32>((mxcsrAst->evaluate() >> 7) & 0x3f);
+        if (masks != 0x3f && (static_cast<triton::uint32>(flags->evaluate()) & ~masks) != 0) {
+          this->exception = triton::arch::FAULT_UD;
+          return;
+        }
+
+        /* Above a vector destination, VEX zeroes the register and legacy SSE keeps it: write the whole register */
+        auto target = dst;
+        auto value  = node;
+        if (dst.getType() == triton::arch::OP_REG && dst.getBitSize() >= triton::bitsize::dqword) {
+          auto parent = this->architecture->getParentRegister(dst.getRegister());
+          if (parent.getBitSize() > node->getBitvectorSize()) {
+            if (vex)
+              value = this->astCtxt->zx(parent.getBitSize() - node->getBitvectorSize(), node);
+            else
+              value = this->astCtxt->concat(this->astCtxt->extract(parent.getBitSize() - 1, node->getBitvectorSize(), this->symbolicEngine->getOperandAst(inst, triton::arch::OperandWrapper(parent))), node);
+            target = triton::arch::OperandWrapper(parent);
+          }
+        }
+
+        /* Create symbolic expressions */
+        auto expr      = this->symbolicEngine->createSymbolicExpression(inst, value, target, comment);
+        auto mxcsrNode = this->astCtxt->bvor(mxcsrAst, this->astCtxt->zx(mxcsr.getBitSize() - 6, flags));
+        auto mxcsrExpr = this->symbolicEngine->createSymbolicExpression(inst, mxcsrNode, mxcsr, comment + " (MXCSR flags)");
+
+        /* Spread taint: the rounding comes from MXCSR */
+        expr->isTainted  = this->taintEngine->taintAssignment(target, src);
+        expr->isTainted |= this->taintEngine->taintUnion(target, mxcsr);
+        if (other != nullptr)
+          expr->isTainted |= this->taintEngine->taintUnion(target, *other);
+        mxcsrExpr->isTainted = this->taintEngine->taintUnion(mxcsr, src);
+
+        /* Update the x87 FPU Tag Word */
+        if (target.getType() == triton::arch::OP_REG && target.getRegister().getId() >= ID_REG_X86_MM0 && target.getRegister().getId() <= ID_REG_X86_MM7)
+          this->updateFTW(inst, expr);
+
+        /* Update the symbolic control flow */
+        this->controlFlow_s(inst);
+      }
+
+
+      void x86Semantics::ssePackedConvert_s(triton::arch::Instruction& inst, const SseConversion& conv, triton::uint32 srcLaneSize, triton::uint32 lanes,
+                                            bool merge, bool vex, const std::string& comment) {
+        auto& dst  = inst.operands[0];
+        auto& src  = inst.operands[1];
+        auto  conv_ = this->sseConvertLanes(inst, conv, this->symbolicEngine->getOperandAst(inst, src), srcLaneSize, lanes);
+        auto  node = conv_.first;
+        auto  size = node->getBitvectorSize();
+
+        if (size < dst.getBitSize()) {
+          if (merge)
+            node = this->astCtxt->concat(this->astCtxt->extract(dst.getBitSize() - 1, size, this->symbolicEngine->getOperandAst(inst, dst)), node);
+          else
+            node = this->astCtxt->zx(dst.getBitSize() - size, node);
+        }
+
+        this->sseWrite_s(inst, dst, node, vex, conv_.second, src, merge ? &dst : nullptr, comment);
+      }
+
+
+      void x86Semantics::sseScalarConvert_s(triton::arch::Instruction& inst, const SseConversion& conv, triton::uint32 srcLaneSize, bool vex, const std::string& comment) {
+        auto& dst   = inst.operands[0];
+        auto& rest  = inst.operands[vex ? 1 : 0];
+        auto& src   = inst.operands[vex ? 2 : 1];
+        auto  lane  = this->sseConvertLanes(inst, conv, this->symbolicEngine->getOperandAst(inst, src), srcLaneSize, 1);
+        auto  size  = lane.first->getBitvectorSize();
+        auto  node  = this->astCtxt->concat(this->astCtxt->extract(127, size, this->symbolicEngine->getOperandAst(inst, rest)), lane.first);
+
+        this->sseWrite_s(inst, dst, node, vex, lane.second, src, &rest, comment);
       }
 
 
@@ -5467,6 +5887,33 @@ namespace triton {
 
         /* Update the symbolic control flow */
         this->controlFlow_s(inst);
+      }
+
+
+      void x86Semantics::sseConvert_s(triton::arch::Instruction& inst) {
+        using C = SseConversion;
+        auto& ops = inst.operands;
+
+        /* Lane conversions */
+        const C singleToDouble = {C::FLOAT_TO_FLOAT, 8, 23, 11, 52};
+        const C intToDouble    = {C::INT_TO_FLOAT, 0, 0, 11, 52};
+
+        /* Lanes of a VEX packed form, from its destination */
+        auto dstLanes  = [&](triton::uint32 laneSize) { return ops[0].getBitSize() / laneSize; };
+
+        switch (inst.getType()) {
+          /* Exact conversions */
+          case ID_INS_CVTPS2PD:    this->ssePackedConvert_s(inst, singleToDouble, 32, 2,            false, false, "CVTPS2PD operation");   break;
+          case ID_INS_VCVTPS2PD:   this->ssePackedConvert_s(inst, singleToDouble, 32, dstLanes(64), false, true,  "VCVTPS2PD operation");  break;
+          case ID_INS_CVTSS2SD:    this->sseScalarConvert_s(inst, singleToDouble, 32, false, "CVTSS2SD operation");                       break;
+          case ID_INS_VCVTSS2SD:   this->sseScalarConvert_s(inst, singleToDouble, 32, true,  "VCVTSS2SD operation");                      break;
+          case ID_INS_CVTDQ2PD:    this->ssePackedConvert_s(inst, intToDouble,    32, 2,            false, false, "CVTDQ2PD operation");   break;
+          case ID_INS_VCVTDQ2PD:   this->ssePackedConvert_s(inst, intToDouble,    32, dstLanes(64), false, true,  "VCVTDQ2PD operation");  break;
+          case ID_INS_CVTPI2PD:    this->ssePackedConvert_s(inst, intToDouble,    32, 2,            false, false, "CVTPI2PD operation");   break;
+
+          default:
+            throw triton::exceptions::Semantics("x86Semantics::sseConvert_s(): Invalid instruction.");
+        }
       }
 
 
