@@ -509,6 +509,9 @@ namespace triton {
           //! The BT semantics.
           void bt_s(triton::arch::Instruction& inst);
 
+          //! Returns the memory operand that holds the bit selected by a BT* register offset.
+          triton::arch::OperandWrapper bitStringOperand(const triton::arch::OperandWrapper& base, const triton::arch::OperandWrapper& offset);
+
           //! The BTC semantics.
           void btc_s(triton::arch::Instruction& inst);
 

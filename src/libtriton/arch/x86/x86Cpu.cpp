@@ -466,6 +466,15 @@ namespace triton {
           /* Init the instruction's type */
           inst.setType(this->capstoneInstructionToTritonInstruction(insn[0].id));
 
+          /*
+           * Capstone adds the predicate of SSE/AVX compare pseudo-instructions
+           * (cmpltps, vcmpngeps, ...) to X86_INS_CMP, so their id collides with
+           * unrelated instructions (cmpsb, cmpxchg16b, ...). There are no
+           * semantics for these compares: treat them as unsupported.
+           */
+          if (detail->x86.avx_cc != triton::extlibs::capstone::X86_AVX_CC_INVALID)
+            inst.setType(triton::arch::x86::ID_INS_INVALID);
+
           /* Init the instruction's prefix */
           inst.setPrefix(this->capstonePrefixToTritonPrefix(detail->x86.prefix[0]));
 

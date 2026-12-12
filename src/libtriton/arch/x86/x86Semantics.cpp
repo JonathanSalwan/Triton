@@ -3870,9 +3870,32 @@ namespace triton {
       }
 
 
+      /*
+       * BT, BTC, BTR and BTS with a memory operand and a register bit offset
+       * address a bit string: the offset is signed and may point outside the
+       * operand (Intel SDM Vol. 2A, BT). Returns the memory operand that holds
+       * the selected bit.
+       */
+      triton::arch::OperandWrapper x86Semantics::bitStringOperand(const triton::arch::OperandWrapper& base, const triton::arch::OperandWrapper& offset) {
+        if (base.getType() != triton::arch::OP_MEM || offset.getType() != triton::arch::OP_REG)
+          return base;
+
+        triton::uint32 bits = base.getBitSize();
+        triton::uint64 raw  = static_cast<triton::uint64>(this->architecture->getConcreteRegisterValue(offset.getConstRegister()));
+        triton::uint32 osz  = offset.getBitSize();
+        triton::sint64 off  = (osz >= 64) ? static_cast<triton::sint64>(raw)
+                                          : static_cast<triton::sint64>(raw << (64 - osz)) >> (64 - osz);
+        /* floor(off / bits) * (bits / 8) */
+        triton::sint64 index = off >= 0 ? off / bits : -((-(off + 1)) / bits) - 1;
+        triton::uint64 addr  = base.getConstMemory().getAddress() + static_cast<triton::uint64>(index * (bits / 8));
+
+        return triton::arch::OperandWrapper(triton::arch::MemoryAccess(addr, base.getSize()));
+      }
+
+
       void x86Semantics::bt_s(triton::arch::Instruction& inst) {
         auto  dst  = triton::arch::OperandWrapper(this->architecture->getRegister(ID_REG_X86_CF));
-        auto& src1 = inst.operands[0];
+        auto  src1 = this->bitStringOperand(inst.operands[0], inst.operands[1]);
         auto& src2 = inst.operands[1];
 
         /* Create symbolic operands */
@@ -3910,7 +3933,7 @@ namespace triton {
 
       void x86Semantics::btc_s(triton::arch::Instruction& inst) {
         auto  dst1 = triton::arch::OperandWrapper(this->architecture->getRegister(ID_REG_X86_CF));
-        auto& dst2 = inst.operands[0];
+        auto  dst2 = this->bitStringOperand(inst.operands[0], inst.operands[1]);
         auto& src1 = inst.operands[1];
 
         /* Create symbolic operands */
@@ -3978,7 +4001,7 @@ namespace triton {
 
       void x86Semantics::btr_s(triton::arch::Instruction& inst) {
         auto  dst1 = triton::arch::OperandWrapper(this->architecture->getRegister(ID_REG_X86_CF));
-        auto& dst2 = inst.operands[0];
+        auto  dst2 = this->bitStringOperand(inst.operands[0], inst.operands[1]);
         auto& src1 = inst.operands[1];
 
         /* Create symbolic operands */
@@ -4035,7 +4058,7 @@ namespace triton {
 
       void x86Semantics::bts_s(triton::arch::Instruction& inst) {
         auto  dst1 = triton::arch::OperandWrapper(this->architecture->getRegister(ID_REG_X86_CF));
-        auto& dst2 = inst.operands[0];
+        auto  dst2 = this->bitStringOperand(inst.operands[0], inst.operands[1]);
         auto& src1 = inst.operands[1];
 
         /* Create symbolic operands */
