@@ -463,6 +463,21 @@ class TestAstEval(unittest.TestCase):
         ]
         self.check_ast(tests)
 
+    def test_shift_large_count(self):
+        """Check shifts by counts that do not fit in 32 bits."""
+        for size in (33, 64, 128, 256, 512):
+            mask = (1 << size) - 1
+            for value in (mask - 2, mask >> 1):
+                sign = mask if value >> (size - 1) else 0
+                for count in (1 << 32, (1 << 32) + 5, 1 << (size - 1), mask):
+                    a = self.astCtxt.bv(value, size)
+                    b = self.astCtxt.bv(count, size)
+                    with self.subTest(size=size, value=hex(value), count=hex(count)):
+                        self.assertEqual(self.astCtxt.bvshl(a, b).evaluate(), 0)
+                        self.assertEqual(self.astCtxt.bvlshr(a, b).evaluate(), 0)
+                        self.assertEqual(self.astCtxt.bvashr(a, b).evaluate(), sign)
+                        self.check_ast([self.astCtxt.bvshl(a, b), self.astCtxt.bvlshr(a, b), self.astCtxt.bvashr(a, b)])
+
     def test_ashr(self):
         """Check ashr operations."""
         tests = [

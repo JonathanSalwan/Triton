@@ -26,6 +26,14 @@
 namespace triton {
   namespace ast {
 
+    /* The count of a shift, saturated to the size of the shifted value. A count does not have to fit in 32 bits. */
+    static triton::uint32 getShiftCount(const SharedAbstractNode& count) {
+      const triton::uint512 value = count->evaluate();
+      const triton::uint32 size   = count->getBitvectorSize();
+      return value >= size ? size : static_cast<triton::uint32>(value);
+    }
+
+
     /* ====== Abstract node */
 
     AbstractNode::AbstractNode(triton::ast::ast_e type, const SharedAstContext& ctxt) {
@@ -640,7 +648,7 @@ namespace triton {
         throw triton::exceptions::Ast("BvashrNode::init(): Cannot take an array as argument.");
 
       value = this->children[0]->evaluate();
-      shift = static_cast<triton::uint32>(this->children[1]->evaluate());
+      shift = getShiftCount(this->children[1]);
 
       /* Init attributes */
       this->size       = this->children[0]->getBitvectorSize();
@@ -724,7 +732,7 @@ namespace triton {
 
       /* Init attributes */
       this->size       = this->children[0]->getBitvectorSize();
-      this->eval       = (this->children[0]->evaluate() >> static_cast<triton::uint32>(this->children[1]->evaluate()));
+      this->eval       = (this->children[0]->evaluate() >> getShiftCount(this->children[1]));
       this->level      = 1;
       this->symbolized = false;
 
@@ -1417,7 +1425,7 @@ namespace triton {
 
       /* Init attributes */
       this->size       = this->children[0]->getBitvectorSize();
-      this->eval       = ((this->children[0]->evaluate() << static_cast<triton::uint32>(this->children[1]->evaluate())) & this->getBitvectorMask());
+      this->eval       = ((this->children[0]->evaluate() << getShiftCount(this->children[1])) & this->getBitvectorMask());
       this->level      = 1;
       this->symbolized = false;
 
