@@ -1048,6 +1048,25 @@ namespace triton {
       }
 
 
+      triton::ast::SharedAbstractNode x86Semantics::packedShiftCount_s(triton::arch::Instruction& inst, triton::arch::OperandWrapper& src, triton::uint32 laneSize) {
+        auto count = this->symbolicEngine->getOperandAst(inst, src);
+
+        /* An immediate count always fits in a lane */
+        if (src.getType() == triton::arch::OP_IMM) {
+          return this->astCtxt->zx(laneSize - count->getBitvectorSize(), count);
+        }
+
+        /* The count is the low quadword of a register or memory operand, the bits above are ignored */
+        if (count->getBitvectorSize() > triton::bitsize::qword) {
+          count = this->astCtxt->extract(triton::bitsize::qword - 1, 0, count);
+        }
+
+        /* Saturate the count before truncating it to the size of a lane */
+        auto limit = this->astCtxt->bv(laneSize, triton::bitsize::qword);
+        return this->astCtxt->extract(laneSize - 1, 0, this->astCtxt->ite(this->astCtxt->bvuge(count, limit), limit, count));
+      }
+
+
       //! Update the FPU x87 Tag Word (whenever an STX register changes)
       void x86Semantics::updateFTW(triton::arch::Instruction& inst, const triton::engines::symbolic::SharedSymbolicExpression& parent) {
         /* Fetch the STX registers */
@@ -13135,7 +13154,7 @@ namespace triton {
 
         /* Create symbolic operands */
         auto op1 = this->symbolicEngine->getOperandAst(inst, dst);
-        auto op2 = this->astCtxt->zx(dst.getBitSize() - src.getBitSize(), this->symbolicEngine->getOperandAst(inst, src));
+        auto op2 = this->packedShiftCount_s(inst, src, triton::bitsize::dword);
 
         /* Create the semantics */
         std::vector<triton::ast::SharedAbstractNode> packed;
@@ -13144,13 +13163,13 @@ namespace triton {
         switch (dst.getBitSize()) {
           /* XMM */
           case triton::bitsize::dqword:
-            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract(127, 96, op1), this->astCtxt->extract(31, 0, op2)));
-            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract( 95, 64, op1), this->astCtxt->extract(31, 0, op2)));
+            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract(127, 96, op1), op2));
+            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract( 95, 64, op1), op2));
 
           /* MMX */
           case triton::bitsize::qword:
-            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract(63, 32, op1), this->astCtxt->extract(31, 0, op2)));
-            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract(31,  0, op1), this->astCtxt->extract(31, 0, op2)));
+            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract(63, 32, op1), op2));
+            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract(31,  0, op1), op2));
             break;
 
           default:
@@ -13261,7 +13280,7 @@ namespace triton {
 
         /* Create symbolic operands */
         auto op1 = this->symbolicEngine->getOperandAst(inst, dst);
-        auto op2 = this->astCtxt->zx(dst.getBitSize() - src.getBitSize(), this->symbolicEngine->getOperandAst(inst, src));
+        auto op2 = this->packedShiftCount_s(inst, src, triton::bitsize::word);
 
         /* Create the semantics */
         std::vector<triton::ast::SharedAbstractNode> packed;
@@ -13270,17 +13289,17 @@ namespace triton {
         switch (dst.getBitSize()) {
           /* XMM */
           case triton::bitsize::dqword:
-            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract(127, 112, op1), this->astCtxt->extract(15, 0, op2)));
-            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract(111,  96, op1), this->astCtxt->extract(15, 0, op2)));
-            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract( 95,  80, op1), this->astCtxt->extract(15, 0, op2)));
-            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract( 79,  64, op1), this->astCtxt->extract(15, 0, op2)));
+            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract(127, 112, op1), op2));
+            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract(111,  96, op1), op2));
+            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract( 95,  80, op1), op2));
+            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract( 79,  64, op1), op2));
 
           /* MMX */
           case triton::bitsize::qword:
-            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract(63, 48, op1), this->astCtxt->extract(15, 0, op2)));
-            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract(47, 32, op1), this->astCtxt->extract(15, 0, op2)));
-            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract(31, 16, op1), this->astCtxt->extract(15, 0, op2)));
-            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract(15,  0, op1), this->astCtxt->extract(15, 0, op2)));
+            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract(63, 48, op1), op2));
+            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract(47, 32, op1), op2));
+            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract(31, 16, op1), op2));
+            packed.push_back(this->astCtxt->bvshl(this->astCtxt->extract(15,  0, op1), op2));
             break;
 
           default:
@@ -13311,29 +13330,16 @@ namespace triton {
 
         /* Create symbolic operands */
         auto op1 = this->symbolicEngine->getOperandAst(inst, dst);
-        auto op2 = this->symbolicEngine->getOperandAst(inst, src);
+        auto op2 = this->packedShiftCount_s(inst, src, triton::bitsize::dword);
 
         /* Create the semantics */
         std::vector<triton::ast::SharedAbstractNode> pck;
         pck.reserve(dst.getSize() / triton::size::dword);
 
-        auto shift = this->astCtxt->ite(
-          this->astCtxt->bvuge(op2, this->astCtxt->bv(triton::bitsize::dword, src.getBitSize())),
-          this->astCtxt->bv(triton::bitsize::dword, src.getBitSize()),
-          op2
-        );
-
-        if (shift->getBitvectorSize() < triton::bitsize::dword) {
-          shift = this->astCtxt->zx(triton::bitsize::dword - shift->getBitvectorSize(), shift);
-        }
-        else {
-          shift = this->astCtxt->extract(triton::bitsize::dword - 1, 0, shift);
-        }
-
         for (triton::uint32 i = 0; i < dst.getSize() / triton::size::dword; ++i) {
           uint32 high = (dst.getBitSize() - 1) - (i * triton::bitsize::dword);
           uint32 low = (dst.getBitSize() - triton::bitsize::dword) - (i * triton::bitsize::dword);
-          pck.push_back(this->astCtxt->bvashr(this->astCtxt->extract(high, low, op1), shift));
+          pck.push_back(this->astCtxt->bvashr(this->astCtxt->extract(high, low, op1), op2));
         }
         auto node = this->astCtxt->concat(pck);
 
@@ -13354,29 +13360,16 @@ namespace triton {
 
         /* Create symbolic operands */
         auto op1 = this->symbolicEngine->getOperandAst(inst, dst);
-        auto op2 = this->symbolicEngine->getOperandAst(inst, src);
+        auto op2 = this->packedShiftCount_s(inst, src, triton::bitsize::word);
 
         /* Create the semantics */
         std::vector<triton::ast::SharedAbstractNode> pck;
         pck.reserve(dst.getSize() / triton::size::word);
 
-        auto shift = this->astCtxt->ite(
-          this->astCtxt->bvuge(op2, this->astCtxt->bv(triton::bitsize::word, src.getBitSize())),
-          this->astCtxt->bv(triton::bitsize::word, src.getBitSize()),
-          op2
-        );
-
-        if (shift->getBitvectorSize() < triton::bitsize::word) {
-          shift = this->astCtxt->zx(triton::bitsize::word - shift->getBitvectorSize(), shift);
-        }
-        else {
-          shift = this->astCtxt->extract(triton::bitsize::word - 1, 0, shift);
-        }
-
         for (triton::uint32 i = 0; i < dst.getSize() / triton::size::word; ++i) {
           uint32 high = (dst.getBitSize() - 1) - (i * triton::bitsize::word);
           uint32 low = (dst.getBitSize() - triton::bitsize::word) - (i * triton::bitsize::word);
-          pck.push_back(this->astCtxt->bvashr(this->astCtxt->extract(high, low, op1), shift));
+          pck.push_back(this->astCtxt->bvashr(this->astCtxt->extract(high, low, op1), op2));
         }
         auto node = this->astCtxt->concat(pck);
 
@@ -13397,7 +13390,7 @@ namespace triton {
 
         /* Create symbolic operands */
         auto op1 = this->symbolicEngine->getOperandAst(inst, dst);
-        auto op2 = this->astCtxt->zx(dst.getBitSize() - src.getBitSize(), this->symbolicEngine->getOperandAst(inst, src));
+        auto op2 = this->packedShiftCount_s(inst, src, triton::bitsize::dword);
 
         /* Create the semantics */
         std::vector<triton::ast::SharedAbstractNode> packed;
@@ -13406,13 +13399,13 @@ namespace triton {
         switch (dst.getBitSize()) {
           /* XMM */
           case triton::bitsize::dqword:
-            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract(127, 96, op1), this->astCtxt->extract(31, 0, op2)));
-            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract( 95, 64, op1), this->astCtxt->extract(31, 0, op2)));
+            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract(127, 96, op1), op2));
+            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract( 95, 64, op1), op2));
 
           /* MMX */
           case triton::bitsize::qword:
-            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract(63, 32, op1), this->astCtxt->extract(31, 0, op2)));
-            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract(31,  0, op1), this->astCtxt->extract(31, 0, op2)));
+            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract(63, 32, op1), op2));
+            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract(31,  0, op1), op2));
             break;
 
           default:
@@ -13523,7 +13516,7 @@ namespace triton {
 
         /* Create symbolic operands */
         auto op1 = this->symbolicEngine->getOperandAst(inst, dst);
-        auto op2 = this->astCtxt->zx(dst.getBitSize() - src.getBitSize(), this->symbolicEngine->getOperandAst(inst, src));
+        auto op2 = this->packedShiftCount_s(inst, src, triton::bitsize::word);
 
         /* Create the semantics */
         std::vector<triton::ast::SharedAbstractNode> packed;
@@ -13532,17 +13525,17 @@ namespace triton {
         switch (dst.getBitSize()) {
           /* XMM */
           case triton::bitsize::dqword:
-            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract(127, 112, op1), this->astCtxt->extract(15, 0, op2)));
-            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract(111,  96, op1), this->astCtxt->extract(15, 0, op2)));
-            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract( 95,  80, op1), this->astCtxt->extract(15, 0, op2)));
-            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract( 79,  64, op1), this->astCtxt->extract(15, 0, op2)));
+            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract(127, 112, op1), op2));
+            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract(111,  96, op1), op2));
+            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract( 95,  80, op1), op2));
+            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract( 79,  64, op1), op2));
 
           /* MMX */
           case triton::bitsize::qword:
-            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract(63, 48, op1), this->astCtxt->extract(15, 0, op2)));
-            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract(47, 32, op1), this->astCtxt->extract(15, 0, op2)));
-            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract(31, 16, op1), this->astCtxt->extract(15, 0, op2)));
-            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract(15,  0, op1), this->astCtxt->extract(15, 0, op2)));
+            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract(63, 48, op1), op2));
+            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract(47, 32, op1), op2));
+            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract(31, 16, op1), op2));
+            packed.push_back(this->astCtxt->bvlshr(this->astCtxt->extract(15,  0, op1), op2));
             break;
 
           default:
@@ -18314,29 +18307,16 @@ namespace triton {
 
         /* Create symbolic operands */
         auto op1 = this->symbolicEngine->getOperandAst(inst, src1);
-        auto op2 = this->symbolicEngine->getOperandAst(inst, src2);
+        auto op2 = this->packedShiftCount_s(inst, src2, triton::bitsize::word);
 
         /* Create the semantics */
         std::vector<triton::ast::SharedAbstractNode> pck;
         pck.reserve(dst.getSize() / triton::size::word);
 
-        auto shift = this->astCtxt->ite(
-          this->astCtxt->bvuge(op2, this->astCtxt->bv(triton::bitsize::word, src2.getBitSize())),
-          this->astCtxt->bv(triton::bitsize::word, src2.getBitSize()),
-          op2
-        );
-
-        if (shift->getBitvectorSize() < triton::bitsize::word) {
-          shift = this->astCtxt->zx(triton::bitsize::word - shift->getBitvectorSize(), shift);
-        }
-        else {
-          shift = this->astCtxt->extract(triton::bitsize::word - 1, 0, shift);
-        }
-
         for (triton::uint32 i = 0; i < dst.getSize() / triton::size::word; ++i) {
           uint32 high = (dst.getBitSize() - 1) - (i * triton::bitsize::word);
           uint32 low = (dst.getBitSize() - triton::bitsize::word) - (i * triton::bitsize::word);
-          pck.push_back(this->astCtxt->bvshl(this->astCtxt->extract(high, low, op1), shift));
+          pck.push_back(this->astCtxt->bvshl(this->astCtxt->extract(high, low, op1), op2));
         }
         auto node = this->astCtxt->concat(pck);
 
@@ -18359,29 +18339,16 @@ namespace triton {
 
         /* Create symbolic operands */
         auto op1 = this->symbolicEngine->getOperandAst(inst, src1);
-        auto op2 = this->symbolicEngine->getOperandAst(inst, src2);
+        auto op2 = this->packedShiftCount_s(inst, src2, triton::bitsize::dword);
 
         /* Create the semantics */
         std::vector<triton::ast::SharedAbstractNode> pck;
         pck.reserve(dst.getSize() / triton::size::dword);
 
-        auto shift = this->astCtxt->ite(
-          this->astCtxt->bvuge(op2, this->astCtxt->bv(triton::bitsize::dword, src2.getBitSize())),
-          this->astCtxt->bv(triton::bitsize::dword, src2.getBitSize()),
-          op2
-        );
-
-        if (shift->getBitvectorSize() < triton::bitsize::dword) {
-          shift = this->astCtxt->zx(triton::bitsize::dword - shift->getBitvectorSize(), shift);
-        }
-        else {
-          shift = this->astCtxt->extract(triton::bitsize::dword - 1, 0, shift);
-        }
-
         for (triton::uint32 i = 0; i < dst.getSize() / triton::size::dword; ++i) {
           uint32 high = (dst.getBitSize() - 1) - (i * triton::bitsize::dword);
           uint32 low = (dst.getBitSize() - triton::bitsize::dword) - (i * triton::bitsize::dword);
-          pck.push_back(this->astCtxt->bvashr(this->astCtxt->extract(high, low, op1), shift));
+          pck.push_back(this->astCtxt->bvashr(this->astCtxt->extract(high, low, op1), op2));
         }
         auto node = this->astCtxt->concat(pck);
 
@@ -18404,29 +18371,16 @@ namespace triton {
 
         /* Create symbolic operands */
         auto op1 = this->symbolicEngine->getOperandAst(inst, src1);
-        auto op2 = this->symbolicEngine->getOperandAst(inst, src2);
+        auto op2 = this->packedShiftCount_s(inst, src2, triton::bitsize::word);
 
         /* Create the semantics */
         std::vector<triton::ast::SharedAbstractNode> pck;
         pck.reserve(dst.getSize() / triton::size::word);
 
-        auto shift = this->astCtxt->ite(
-          this->astCtxt->bvuge(op2, this->astCtxt->bv(triton::bitsize::word, src2.getBitSize())),
-          this->astCtxt->bv(triton::bitsize::word, src2.getBitSize()),
-          op2
-        );
-
-        if (shift->getBitvectorSize() < triton::bitsize::word) {
-          shift = this->astCtxt->zx(triton::bitsize::word - shift->getBitvectorSize(), shift);
-        }
-        else {
-          shift = this->astCtxt->extract(triton::bitsize::word - 1, 0, shift);
-        }
-
         for (triton::uint32 i = 0; i < dst.getSize() / triton::size::word; ++i) {
           uint32 high = (dst.getBitSize() - 1) - (i * triton::bitsize::word);
           uint32 low = (dst.getBitSize() - triton::bitsize::word) - (i * triton::bitsize::word);
-          pck.push_back(this->astCtxt->bvashr(this->astCtxt->extract(high, low, op1), shift));
+          pck.push_back(this->astCtxt->bvashr(this->astCtxt->extract(high, low, op1), op2));
         }
         auto node = this->astCtxt->concat(pck);
 
@@ -18495,29 +18449,16 @@ namespace triton {
 
         /* Create symbolic operands */
         auto op1 = this->symbolicEngine->getOperandAst(inst, src1);
-        auto op2 = this->symbolicEngine->getOperandAst(inst, src2);
+        auto op2 = this->packedShiftCount_s(inst, src2, triton::bitsize::word);
 
         /* Create the semantics */
         std::vector<triton::ast::SharedAbstractNode> pck;
         pck.reserve(dst.getSize() / triton::size::word);
 
-        auto shift = this->astCtxt->ite(
-          this->astCtxt->bvuge(op2, this->astCtxt->bv(triton::bitsize::word, src2.getBitSize())),
-          this->astCtxt->bv(triton::bitsize::word, src2.getBitSize()),
-          op2
-        );
-
-        if (shift->getBitvectorSize() < triton::bitsize::word) {
-          shift = this->astCtxt->zx(triton::bitsize::word - shift->getBitvectorSize(), shift);
-        }
-        else {
-          shift = this->astCtxt->extract(triton::bitsize::word - 1, 0, shift);
-        }
-
         for (triton::uint32 i = 0; i < dst.getSize() / triton::size::word; ++i) {
           uint32 high = (dst.getBitSize() - 1) - (i * triton::bitsize::word);
           uint32 low = (dst.getBitSize() - triton::bitsize::word) - (i * triton::bitsize::word);
-          pck.push_back(this->astCtxt->bvlshr(this->astCtxt->extract(high, low, op1), shift));
+          pck.push_back(this->astCtxt->bvlshr(this->astCtxt->extract(high, low, op1), op2));
         }
         auto node = this->astCtxt->concat(pck);
 
