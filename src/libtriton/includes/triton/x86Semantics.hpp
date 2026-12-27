@@ -125,6 +125,12 @@ namespace triton {
           //! Scalar conversion into a general purpose register.
           void sseScalarToGpr_s(triton::arch::Instruction& inst, const SseConversion& conv, triton::uint32 srcLaneSize, const std::string& comment);
 
+          //! Whether an SSE operation on these operands is computed instead of built as AST.
+          bool sseFolds(const triton::ast::SharedAbstractNode& a, const triton::ast::SharedAbstractNode& b, const triton::ast::SharedAbstractNode& mxcsr);
+
+          //! Whether one of the MXCSR exception flags is unmasked.
+          bool sseUnmasked(const triton::ast::SharedAbstractNode& mxcsr, const triton::ast::SharedAbstractNode& flags);
+
           //! Writes a conversion result and ORs its exception flags into MXCSR (taint from `src`, MXCSR and `other`).
           void sseWrite_s(triton::arch::Instruction& inst, triton::arch::OperandWrapper& dst, const triton::ast::SharedAbstractNode& node, bool vex,
                           const triton::ast::SharedAbstractNode& flags, triton::arch::OperandWrapper& src, triton::arch::OperandWrapper* other,
@@ -667,6 +673,12 @@ namespace triton {
 
           //! The SSE, AVX and MMX conversions between integers, single and double precision values.
           void sseConvert_s(triton::arch::Instruction& inst);
+
+          //! The CMPPS, CMPPD, CMPSS and CMPSD semantics, and their VEX forms.
+          void sseCompare_s(triton::arch::Instruction& inst);
+
+          //! The COMISS, COMISD, UCOMISS and UCOMISD semantics, and their VEX forms.
+          void sseCompareFlags_s(triton::arch::Instruction& inst);
 
           //! The CWDE semantics.
           void cwde_s(triton::arch::Instruction& inst);

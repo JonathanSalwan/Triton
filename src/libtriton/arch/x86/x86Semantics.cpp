@@ -83,13 +83,19 @@ CMOVO                        |            | Move if overflow
 CMOVP                        |            | Move if parity
 CMOVS                        |            | Move if sign
 CMP                          |            | Compare Two Operands
+CMPPD                        | sse2       | Compare Packed Double-Precision Floating-Point Values
+CMPPS                        | sse1       | Compare Packed Single-Precision Floating-Point Values
 CMPSB                        |            | Compare byte at address
 CMPSD                        |            | Compare doubleword at address
+CMPSD                        | sse2       | Compare Scalar Double-Precision Floating-Point Value
 CMPSQ                        |            | Compare quadword at address
+CMPSS                        | sse1       | Compare Scalar Single-Precision Floating-Point Value
 CMPSW                        |            | Compare word at address
 CMPXCHG                      |            | Compare and Exchange
 CMPXCHG16B                   |            | Compare and Exchange 16 Bytes
 CMPXCHG8B                    |            | Compare and Exchange 8 Bytes
+COMISD                       | sse2       | Compare Scalar Ordered Double-Precision Floating-Point Values and Set EFLAGS
+COMISS                       | sse1       | Compare Scalar Ordered Single-Precision Floating-Point Values and Set EFLAGS
 CPUID                        |            | CPU Identification
 CQO                          |            | Convert qword (rax) to oword (rdx:rax)
 CVTDQ2PD                     | sse2       | Convert Packed Doubleword Integers to Packed Double-Precision Floating-Point Values
@@ -368,10 +374,18 @@ SYSCALL                      |            | Fast System Call
 SYSENTER                     |            | Fast System Call
 TEST                         |            | Logical Compare
 TZCNT                        | bmi1       | Count the Number of Trailing Zero Bits
+UCOMISD                      | sse2       | Unordered Compare Scalar Double-Precision Floating-Point Values and Set EFLAGS
+UCOMISS                      | sse1       | Unordered Compare Scalar Single-Precision Floating-Point Values and Set EFLAGS
 UNPCKHPD                     | sse2       | Unpack and Interleave High Packed Double- Precision Floating-Point Values
 UNPCKHPS                     | sse1       | Unpack and Interleave High Packed Single-Precision Floating-Point Values
 UNPCKLPD                     | sse2       | Unpack and Interleave Low Packed Double-Precision Floating-Point Values
 UNPCKLPS                     | sse1       | Unpack and Interleave Low Packed Single-Precision Floating-Point Values
+VCMPPD                       | avx        | VEX Compare Packed Double-Precision Floating-Point Values
+VCMPPS                       | avx        | VEX Compare Packed Single-Precision Floating-Point Values
+VCMPSD                       | avx        | VEX Compare Scalar Double-Precision Floating-Point Value
+VCMPSS                       | avx        | VEX Compare Scalar Single-Precision Floating-Point Value
+VCOMISD                      | avx        | VEX Compare Scalar Ordered Double-Precision Floating-Point Values and Set EFLAGS
+VCOMISS                      | avx        | VEX Compare Scalar Ordered Single-Precision Floating-Point Values and Set EFLAGS
 VCVTDQ2PD                    | avx        | VEX Convert Packed Doubleword Integers to Packed Double-Precision Floating-Point Values
 VCVTDQ2PS                    | avx        | VEX Convert Packed Doubleword Integers to Packed Single-Precision Floating-Point Values
 VCVTPD2DQ                    | avx        | VEX Convert Packed Double-Precision Floating-Point Values to Packed Doubleword Integers
@@ -452,6 +466,8 @@ VPUNPCKLQDQ                  | avx/avx2   | VEX Unpack Low Data (Unpack and inte
 VPUNPCKLWD                   | avx/avx2   | VEX Unpack Low Data (Unpack and interleave low-order words)
 VPXOR                        | avx/avx2   | VEX Logical XOR
 VXORPS                       | avx        | VEX Bitwise Logical XOR for Single-Precision Floating-Point Values
+VUCOMISD                     | avx        | VEX Unordered Compare Scalar Double-Precision Floating-Point Values and Set EFLAGS
+VUCOMISS                     | avx        | VEX Unordered Compare Scalar Single-Precision Floating-Point Values and Set EFLAGS
 VZEROALL                     | avx        | VEX Zero All YMM Registers
 VZEROUPPER                   | avx        | VEX Zero Upper Bits of YMM Registers
 WAIT                         |            | Wait
@@ -548,13 +564,18 @@ namespace triton {
           case ID_INS_CMOVP:          this->cmovp_s(inst);        break;
           case ID_INS_CMOVS:          this->cmovs_s(inst);        break;
           case ID_INS_CMP:            this->cmp_s(inst);          break;
+          case ID_INS_CMPPD:          this->sseCompare_s(inst);   break;
+          case ID_INS_CMPPS:          this->sseCompare_s(inst);   break;
           case ID_INS_CMPSB:          this->cmpsb_s(inst);        break;
           case ID_INS_CMPSD:          this->cmpsd_s(inst);        break;
           case ID_INS_CMPSQ:          this->cmpsq_s(inst);        break;
+          case ID_INS_CMPSS:          this->sseCompare_s(inst);   break;
           case ID_INS_CMPSW:          this->cmpsw_s(inst);        break;
           case ID_INS_CMPXCHG:        this->cmpxchg_s(inst);      break;
           case ID_INS_CMPXCHG16B:     this->cmpxchg16b_s(inst);   break;
           case ID_INS_CMPXCHG8B:      this->cmpxchg8b_s(inst);    break;
+          case ID_INS_COMISD:         this->sseCompareFlags_s(inst); break;
+          case ID_INS_COMISS:         this->sseCompareFlags_s(inst); break;
           case ID_INS_CPUID:          this->cpuid_s(inst);        break;
           case ID_INS_CQO:            this->cqo_s(inst);          break;
           case ID_INS_CVTDQ2PD:       this->sseConvert_s(inst);   break;
@@ -833,10 +854,18 @@ namespace triton {
           case ID_INS_SYSENTER:       this->sysenter_s(inst);     break;
           case ID_INS_TEST:           this->test_s(inst);         break;
           case ID_INS_TZCNT:          this->tzcnt_s(inst);        break;
+          case ID_INS_UCOMISD:        this->sseCompareFlags_s(inst); break;
+          case ID_INS_UCOMISS:        this->sseCompareFlags_s(inst); break;
           case ID_INS_UNPCKHPD:       this->unpckhpd_s(inst);     break;
           case ID_INS_UNPCKHPS:       this->unpckhps_s(inst);     break;
           case ID_INS_UNPCKLPD:       this->unpcklpd_s(inst);     break;
           case ID_INS_UNPCKLPS:       this->unpcklps_s(inst);     break;
+          case ID_INS_VCMPPD:         this->sseCompare_s(inst);   break;
+          case ID_INS_VCMPPS:         this->sseCompare_s(inst);   break;
+          case ID_INS_VCMPSD:         this->sseCompare_s(inst);   break;
+          case ID_INS_VCMPSS:         this->sseCompare_s(inst);   break;
+          case ID_INS_VCOMISD:        this->sseCompareFlags_s(inst); break;
+          case ID_INS_VCOMISS:        this->sseCompareFlags_s(inst); break;
           case ID_INS_VCVTDQ2PD:      this->sseConvert_s(inst);   break;
           case ID_INS_VCVTDQ2PS:      this->sseConvert_s(inst);   break;
           case ID_INS_VCVTPD2DQ:      this->sseConvert_s(inst);   break;
@@ -919,6 +948,8 @@ namespace triton {
           case ID_INS_VPUNPCKLQDQ:    this->vpunpcklqdq_s(inst);  break;
           case ID_INS_VPUNPCKLWD:     this->vpunpcklwd_s(inst);   break;
           case ID_INS_VPXOR:          this->vpxor_s(inst);        break;
+          case ID_INS_VUCOMISD:       this->sseCompareFlags_s(inst); break;
+          case ID_INS_VUCOMISS:       this->sseCompareFlags_s(inst); break;
           case ID_INS_VXORPS:         this->vxorps_s(inst);       break;
           case ID_INS_VZEROALL:       this->vzeroall_s(inst);     break;
           case ID_INS_VZEROUPPER:     this->vzeroupper_s(inst);   break;
@@ -1685,6 +1716,216 @@ namespace triton {
       }
 
 
+      namespace {
+        /* How two IEEE binary values compare (logical nodes). They are greater when no relation holds. */
+        template <typename B> struct SseRelation {
+          typename B::Node less;
+          typename B::Node equal;
+          typename B::Node unordered;
+          typename B::Node snan;     /* one of them is a signaling NaN */
+          typename B::Node denormal; /* one of them is a subnormal, DAZ is clear and none is a NaN */
+        };
+
+        template <typename B> SseRelation<B> sseRelation(B& b, const typename B::Node& x, const typename B::Node& y,
+                                                         triton::uint32 expSize, triton::uint32 fracSize, const typename B::Node& daz) {
+          struct Operand { typename B::Node sign, magnitude, nan, snan, denormal; };
+          auto size = expSize + fracSize;
+          auto zero = b.bv(0, size);
+
+          auto unpack = [&](const typename B::Node& value) {
+            auto sign      = b.extract(size, size, value);
+            auto magnitude = b.extract(size - 1, 0, value);
+            auto subnormal = b.land({b.distinct(magnitude, zero), b.bvult(magnitude, b.bv(triton::uint512(1) << fracSize, size))});
+            auto nan       = b.bvult(b.bv(((triton::uint512(1) << expSize) - 1) << fracSize, size), magnitude);
+            auto snan      = b.land({nan, b.lnot(sseIsSet(b, value, fracSize - 1))});
+            auto flushed   = b.share(b.ite(b.land({subnormal, daz}), zero, magnitude));
+            return Operand{sign, flushed, nan, snan, b.land({subnormal, b.lnot(daz)})};
+          };
+
+          auto p        = unpack(x);
+          auto q        = unpack(y);
+          auto ordered  = b.land({b.lnot(p.nan), b.lnot(q.nan)});
+          auto zeros    = b.equal(b.bvor(p.magnitude, q.magnitude), zero);
+          auto negative = b.equal(p.sign, b.bv(1, 1));
+          auto sameSign = b.equal(p.sign, q.sign);
+
+          SseRelation<B> r;
+          r.less      = b.land({ordered, b.lnot(zeros), b.ite(sameSign, b.ite(negative, b.bvult(q.magnitude, p.magnitude), b.bvult(p.magnitude, q.magnitude)), negative)});
+          r.equal     = b.land({ordered, b.lor({zeros, b.land({sameSign, b.equal(p.magnitude, q.magnitude)})})});
+          r.unordered = b.lor({p.nan, q.nan});
+          r.snan      = b.lor({p.snan, q.snan});
+          r.denormal  = b.land({ordered, b.lor({p.denormal, q.denormal})});
+          return r;
+        }
+
+        /* Compares two lanes with one of the 32 predicates of VCMPPS. Returns the mask and the exception flags. */
+        template <typename B> std::pair<typename B::Node, typename B::Node> sseCompareLane(B& b, const typename B::Node& x, const typename B::Node& y,
+                                                                                         triton::uint32 expSize, triton::uint32 fracSize,
+                                                                                         triton::uint32 predicate, const typename B::Node& daz) {
+          /* The relations a predicate accepts: less (1), equal (2), greater (4) and unordered (8) */
+          static const triton::uint8 accepted[16] = {2, 1, 3, 8, 13, 14, 12, 7, 10, 9, 11, 0, 5, 6, 4, 15};
+          /* Predicates that also signal on a quiet NaN; bit 4 of the predicate inverts it */
+          static const triton::uint32 signaling = 0x6666;
+
+          auto r       = sseRelation(b, x, y, expSize, fracSize, daz);
+          auto mask    = accepted[predicate & 15];
+          auto invert  = (mask & 4) != 0; /* "greater" is the absence of the other relations */
+          auto size    = expSize + fracSize + 1;
+          auto zeros   = b.bv(0, size);
+          auto ones    = b.bvnot(zeros);
+          auto invalid = (((signaling >> (predicate & 15)) ^ (predicate >> 4)) & 1) ? r.unordered : r.snan;
+          auto flags   = b.share(sseFlags(b, &invalid, &r.denormal, nullptr, nullptr, nullptr));
+
+          std::vector<typename B::Node> terms;
+          if (((mask & 1) != 0) != invert) terms.push_back(r.less);
+          if (((mask & 2) != 0) != invert) terms.push_back(r.equal);
+          if (((mask & 8) != 0) != invert) terms.push_back(r.unordered);
+
+          if (terms.empty())
+            return {invert ? ones : zeros, flags};
+
+          auto cond = terms.size() == 1 ? terms[0] : b.lor(terms);
+          return {b.ite(cond, invert ? zeros : ones, invert ? ones : zeros), flags};
+        }
+
+        /* The ZF, PF and CF bits (2 to 0) and the exception flags of COMISS and UCOMISS */
+        template <typename B> std::pair<typename B::Node, typename B::Node> sseCompareToFlags(B& b, const typename B::Node& x, const typename B::Node& y,
+                                                                                            triton::uint32 expSize, triton::uint32 fracSize,
+                                                                                            bool ordered, const typename B::Node& daz) {
+          auto r     = sseRelation(b, x, y, expSize, fracSize, daz);
+          auto bit   = [&](const typename B::Node& cond) { return b.ite(cond, b.bv(1, 1), b.bv(0, 1)); };
+          auto flags = b.concat({bit(b.lor({r.unordered, r.equal})), bit(r.unordered), bit(b.lor({r.unordered, r.less}))});
+          return {b.share(flags), b.share(sseFlags(b, ordered ? &r.unordered : &r.snan, &r.denormal, nullptr, nullptr, nullptr))};
+        }
+      }
+
+
+      bool x86Semantics::sseFolds(const triton::ast::SharedAbstractNode& a, const triton::ast::SharedAbstractNode& b, const triton::ast::SharedAbstractNode& mxcsr) {
+        return (this->modes->isModeEnabled(triton::modes::CONSTANT_FOLDING) || this->modes->isModeEnabled(triton::modes::ONLY_ON_SYMBOLIZED)) &&
+               !a->isSymbolized() && !b->isSymbolized() && !mxcsr->isSymbolized();
+      }
+
+
+      void x86Semantics::sseCompare_s(triton::arch::Instruction& inst) {
+        auto type   = inst.getType();
+        bool vex    = type == ID_INS_VCMPPS || type == ID_INS_VCMPPD || type == ID_INS_VCMPSS || type == ID_INS_VCMPSD;
+        bool scalar = type == ID_INS_CMPSS || type == ID_INS_CMPSD || type == ID_INS_VCMPSS || type == ID_INS_VCMPSD;
+        bool single = type == ID_INS_CMPSS || type == ID_INS_CMPPS || type == ID_INS_VCMPSS || type == ID_INS_VCMPPS;
+
+        auto& dst   = inst.operands[0];
+        auto& src1  = inst.operands[vex ? 1 : 0];
+        auto& src2  = inst.operands[vex ? 2 : 1];
+        auto  op1   = this->symbolicEngine->getOperandAst(inst, src1);
+        auto  op2   = this->symbolicEngine->getOperandAst(inst, src2);
+        auto  mxcsr = this->symbolicEngine->getOperandAst(inst, triton::arch::OperandWrapper(this->architecture->getRegister(ID_REG_X86_MXCSR)));
+
+        /* The predicate is the last byte of the instruction (a pseudo-instruction has no operand for it) */
+        triton::uint32 predicate = inst.getOpcode()[inst.getSize() - 1] & (vex ? 0x1f : 0x07);
+        triton::uint32 expSize   = single ? 8 : 11;
+        triton::uint32 fracSize  = single ? 23 : 52;
+        triton::uint32 laneSize  = expSize + fracSize + 1;
+        triton::uint32 lanes     = scalar ? 1 : dst.getBitSize() / laneSize;
+
+        /* Lane 0 is the lowest */
+        triton::ast::SharedAbstractNode node, flags;
+        if (this->sseFolds(op1, op2, mxcsr)) {
+          SseConcrete b;
+          auto daz = sseIsSet(b, b.bv(mxcsr->evaluate(), mxcsr->getBitvectorSize()), 6);
+          auto x   = op1->evaluate();
+          auto y   = op2->evaluate();
+          triton::uint512 result = 0;
+          triton::uint512 raised = 0;
+          for (triton::uint32 i = 0; i < lanes; i++) {
+            auto lane = sseCompareLane(b, b.bv(x >> (i * laneSize), laneSize), b.bv(y >> (i * laneSize), laneSize), expSize, fracSize, predicate, daz);
+            result |= lane.first.v << (i * laneSize);
+            raised |= lane.second.v;
+          }
+          node  = this->astCtxt->bv(result, lanes * laneSize);
+          flags = this->astCtxt->bv(raised, 6);
+        }
+        else {
+          SseAst b{this->astCtxt, this->symbolicEngine, &inst};
+          auto daz = sseIsSet(b, mxcsr, 6);
+          std::vector<triton::ast::SharedAbstractNode> chunks;
+          flags = this->astCtxt->bv(0, 6);
+          for (triton::uint32 i = lanes; i-- > 0;) {
+            auto high = (i + 1) * laneSize - 1;
+            auto low  = i * laneSize;
+            auto lane = sseCompareLane(b, this->astCtxt->extract(high, low, op1), this->astCtxt->extract(high, low, op2), expSize, fracSize, predicate, daz);
+            chunks.push_back(lane.first);
+            flags = this->astCtxt->bvor(flags, lane.second);
+          }
+          node = lanes == 1 ? chunks[0] : this->astCtxt->concat(chunks);
+        }
+
+        /* A scalar form keeps the rest of the first source */
+        if (scalar)
+          node = this->astCtxt->concat(this->astCtxt->extract(127, laneSize, op1), node);
+
+        this->sseWrite_s(inst, dst, node, vex, flags, src2, &src1, "SSE compare operation");
+      }
+
+
+      void x86Semantics::sseCompareFlags_s(triton::arch::Instruction& inst) {
+        auto  type    = inst.getType();
+        bool  ordered = type == ID_INS_COMISS || type == ID_INS_COMISD || type == ID_INS_VCOMISS || type == ID_INS_VCOMISD;
+        bool  single  = type == ID_INS_COMISS || type == ID_INS_UCOMISS || type == ID_INS_VCOMISS || type == ID_INS_VUCOMISS;
+        auto& src1    = inst.operands[0];
+        auto& src2    = inst.operands[1];
+        auto  mxcsr   = triton::arch::OperandWrapper(this->architecture->getRegister(ID_REG_X86_MXCSR));
+        auto  mxcsrOp = this->symbolicEngine->getOperandAst(inst, mxcsr);
+
+        triton::uint32 expSize  = single ? 8 : 11;
+        triton::uint32 fracSize = single ? 23 : 52;
+        auto op1 = this->astCtxt->extract(expSize + fracSize, 0, this->symbolicEngine->getOperandAst(inst, src1));
+        auto op2 = this->astCtxt->extract(expSize + fracSize, 0, this->symbolicEngine->getOperandAst(inst, src2));
+
+        triton::ast::SharedAbstractNode node, raised;
+        if (this->sseFolds(op1, op2, mxcsrOp)) {
+          SseConcrete b;
+          auto daz = sseIsSet(b, b.bv(mxcsrOp->evaluate(), mxcsrOp->getBitvectorSize()), 6);
+          auto r   = sseCompareToFlags(b, b.bv(op1->evaluate(), op1->getBitvectorSize()), b.bv(op2->evaluate(), op2->getBitvectorSize()), expSize, fracSize, ordered, daz);
+          node   = this->astCtxt->bv(r.first.v, 3);
+          raised = this->astCtxt->bv(r.second.v, 6);
+        }
+        else {
+          SseAst b{this->astCtxt, this->symbolicEngine, &inst};
+          auto r = sseCompareToFlags(b, op1, op2, expSize, fracSize, ordered, sseIsSet(b, mxcsrOp, 6));
+          node   = r.first;
+          raised = r.second;
+        }
+
+        /* An unmasked SIMD exception (#XM) is not modeled */
+        if (this->sseUnmasked(mxcsrOp, raised)) {
+          this->exception = triton::arch::FAULT_UD;
+          return;
+        }
+
+        /* The denormal handling comes from MXCSR */
+        bool tainted = this->taintEngine->isTainted(src1) || this->taintEngine->isTainted(src2) || this->taintEngine->isTainted(mxcsr);
+
+        /* Create symbolic expressions */
+        auto flag = [&](triton::arch::register_e id, triton::uint32 bit, const std::string& comment) {
+          const auto& reg = this->architecture->getRegister(id);
+          auto expr = this->symbolicEngine->createSymbolicExpression(inst, this->astCtxt->extract(bit, bit, node), reg, comment);
+          expr->isTainted = this->taintEngine->setTaintRegister(reg, tainted);
+        };
+        flag(ID_REG_X86_ZF, 2, "Zero flag");
+        flag(ID_REG_X86_PF, 1, "Parity flag");
+        flag(ID_REG_X86_CF, 0, "Carry flag");
+        this->clearFlag_s(inst, this->architecture->getRegister(ID_REG_X86_OF), "Clears overflow flag");
+        this->clearFlag_s(inst, this->architecture->getRegister(ID_REG_X86_SF), "Clears sign flag");
+        this->clearFlag_s(inst, this->architecture->getRegister(ID_REG_X86_AF), "Clears adjust flag");
+
+        auto mxcsrNode = this->astCtxt->bvor(mxcsrOp, this->astCtxt->zx(mxcsr.getBitSize() - 6, raised));
+        auto mxcsrExpr = this->symbolicEngine->createSymbolicExpression(inst, mxcsrNode, mxcsr, "SSE compare operation (MXCSR flags)");
+        mxcsrExpr->isTainted = this->taintEngine->setTaintRegister(mxcsr.getConstRegister(), tainted);
+
+        /* Update the symbolic control flow */
+        this->controlFlow_s(inst);
+      }
+
+
       std::pair<triton::ast::SharedAbstractNode, triton::ast::SharedAbstractNode> x86Semantics::sseConvertLanes(triton::arch::Instruction& inst, const SseConversion& conv,
                                                                                                                 const triton::ast::SharedAbstractNode& src,
                                                                                                                 triton::uint32 srcLaneSize, triton::uint32 lanes) {
@@ -1721,6 +1962,12 @@ namespace triton {
       }
 
 
+      bool x86Semantics::sseUnmasked(const triton::ast::SharedAbstractNode& mxcsr, const triton::ast::SharedAbstractNode& flags) {
+        auto masks = static_cast<triton::uint32>((mxcsr->evaluate() >> 7) & 0x3f);
+        return masks != 0x3f && (static_cast<triton::uint32>(flags->evaluate()) & ~masks) != 0;
+      }
+
+
       void x86Semantics::sseWrite_s(triton::arch::Instruction& inst, triton::arch::OperandWrapper& dst, const triton::ast::SharedAbstractNode& node, bool vex,
                                     const triton::ast::SharedAbstractNode& flags, triton::arch::OperandWrapper& src, triton::arch::OperandWrapper* other,
                                     const std::string& comment) {
@@ -1728,8 +1975,7 @@ namespace triton {
         auto mxcsrAst = this->symbolicEngine->getOperandAst(inst, mxcsr);
 
         /* An unmasked SIMD exception (#XM) is not modeled */
-        auto masks = static_cast<triton::uint32>((mxcsrAst->evaluate() >> 7) & 0x3f);
-        if (masks != 0x3f && (static_cast<triton::uint32>(flags->evaluate()) & ~masks) != 0) {
+        if (this->sseUnmasked(mxcsrAst, flags)) {
           this->exception = triton::arch::FAULT_UD;
           return;
         }
@@ -1753,11 +1999,12 @@ namespace triton {
         auto mxcsrNode = this->astCtxt->bvor(mxcsrAst, this->astCtxt->zx(mxcsr.getBitSize() - 6, flags));
         auto mxcsrExpr = this->symbolicEngine->createSymbolicExpression(inst, mxcsrNode, mxcsr, comment + " (MXCSR flags)");
 
-        /* Spread taint: the rounding comes from MXCSR */
+        /* Spread taint: the rounding comes from MXCSR. `other` can be the destination: read it before the assignment. */
+        bool otherTainted = other != nullptr && this->taintEngine->isTainted(*other);
         expr->isTainted  = this->taintEngine->taintAssignment(target, src);
         expr->isTainted |= this->taintEngine->taintUnion(target, mxcsr);
-        if (other != nullptr)
-          expr->isTainted |= this->taintEngine->taintUnion(target, *other);
+        if (otherTainted)
+          expr->isTainted = this->taintEngine->setTaint(target, true);
         mxcsrExpr->isTainted = this->taintEngine->taintUnion(mxcsr, src);
 
         /* Update the x87 FPU Tag Word */
@@ -5466,6 +5713,12 @@ namespace triton {
 
 
       void x86Semantics::cmpsd_s(triton::arch::Instruction& inst) {
+        /* The SSE2 instruction has the same name */
+        if (inst.operands[0].getType() == triton::arch::OP_REG) {
+          this->sseCompare_s(inst);
+          return;
+        }
+
         auto& dst    = inst.operands[0];
         auto& src    = inst.operands[1];
         auto  index1 = triton::arch::OperandWrapper(this->architecture->getParentRegister(ID_REG_X86_SI));

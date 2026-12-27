@@ -82,6 +82,19 @@ namespace triton {
       }
 
 
+      triton::uint32 x86Specifications::capstoneCompareToTritonInstruction(const std::string& mnemonic) const {
+        /* Capstone gives these the id X86_INS_CMP (legacy: plus the predicate, which is the id of another instruction) */
+        bool vex    = mnemonic[0] == 'v';
+        auto suffix = mnemonic.substr(mnemonic.size() - 2);
+
+        if (suffix == "ps") return vex ? triton::arch::x86::ID_INS_VCMPPS : triton::arch::x86::ID_INS_CMPPS;
+        if (suffix == "pd") return vex ? triton::arch::x86::ID_INS_VCMPPD : triton::arch::x86::ID_INS_CMPPD;
+        if (suffix == "ss") return vex ? triton::arch::x86::ID_INS_VCMPSS : triton::arch::x86::ID_INS_CMPSS;
+        if (suffix == "sd") return vex ? triton::arch::x86::ID_INS_VCMPSD : triton::arch::x86::ID_INS_CMPSD;
+        return triton::arch::x86::ID_INS_INVALID;
+      }
+
+
       triton::uint32 x86Specifications::capstoneInstructionToTritonInstruction(triton::uint32 id) const {
         triton::uint32 tritonId = triton::arch::x86::ID_INS_INVALID;
 
