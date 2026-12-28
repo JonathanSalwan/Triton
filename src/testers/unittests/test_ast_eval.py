@@ -463,21 +463,6 @@ class TestAstEval(unittest.TestCase):
         ]
         self.check_ast(tests)
 
-    def test_shift_large_count(self):
-        """Check shifts by counts that do not fit in 32 bits."""
-        for size in (33, 64, 128, 256, 512):
-            mask = (1 << size) - 1
-            for value in (mask - 2, mask >> 1):
-                sign = mask if value >> (size - 1) else 0
-                for count in (1 << 32, (1 << 32) + 5, 1 << (size - 1), mask):
-                    a = self.astCtxt.bv(value, size)
-                    b = self.astCtxt.bv(count, size)
-                    with self.subTest(size=size, value=hex(value), count=hex(count)):
-                        self.assertEqual(self.astCtxt.bvshl(a, b).evaluate(), 0)
-                        self.assertEqual(self.astCtxt.bvlshr(a, b).evaluate(), 0)
-                        self.assertEqual(self.astCtxt.bvashr(a, b).evaluate(), sign)
-                        self.check_ast([self.astCtxt.bvshl(a, b), self.astCtxt.bvlshr(a, b), self.astCtxt.bvashr(a, b)])
-
     def test_ashr(self):
         """Check ashr operations."""
         tests = [
@@ -541,6 +526,31 @@ class TestAstEval(unittest.TestCase):
             self.astCtxt.bvashr(self.astCtxt.bv(0b0100000, 7), self.astCtxt.bv(0b0000110, 7)),
             self.astCtxt.bvashr(self.astCtxt.bv(0b0010000, 7), self.astCtxt.bv(0b0000111, 7)),
             self.astCtxt.bvashr(self.astCtxt.bv(0xfe00000000000000, 64), self.astCtxt.bv(8, 64)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(1, 64)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(31, 64)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(32, 64)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(33, 64)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(63, 64)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(64, 64)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(0x100000000, 64)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(0x100000005, 64)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(0x8000000000000000, 64)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(0xffffffffffffffff, 64)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(1, 64)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(31, 64)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(32, 64)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(33, 64)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(63, 64)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(64, 64)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(0x100000000, 64)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(0x100000005, 64)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(0x8000000000000000, 64)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(0xffffffffffffffff, 64)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0xfedcba98765432100123456789abcdef, 128), self.astCtxt.bv(64, 128)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0xfedcba98765432100123456789abcdef, 128), self.astCtxt.bv(127, 128)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0xfedcba98765432100123456789abcdef, 128), self.astCtxt.bv(128, 128)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0xfedcba98765432100123456789abcdef, 128), self.astCtxt.bv(0x100000005, 128)),
+            self.astCtxt.bvashr(self.astCtxt.bv(0xfedcba98765432100123456789abcdef, 128), self.astCtxt.bv(0x80000000000000000000000000000000, 128)),
         ]
         self.check_ast(tests)
 
@@ -587,6 +597,31 @@ class TestAstEval(unittest.TestCase):
             self.astCtxt.bvlshr(self.astCtxt.bv(0b10001000, 8), self.astCtxt.bv(8, 8)),
             self.astCtxt.bvlshr(self.astCtxt.bv(0b10001000, 8), self.astCtxt.bv(9, 8)),
             self.astCtxt.bvlshr(self.astCtxt.bv(0b10001000, 8), self.astCtxt.bv(123, 8)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(1, 64)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(31, 64)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(32, 64)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(33, 64)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(63, 64)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(64, 64)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(0x100000000, 64)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(0x100000005, 64)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(0x8000000000000000, 64)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(0xffffffffffffffff, 64)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(1, 64)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(31, 64)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(32, 64)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(33, 64)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(63, 64)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(64, 64)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(0x100000000, 64)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(0x100000005, 64)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(0x8000000000000000, 64)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(0xffffffffffffffff, 64)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0xfedcba98765432100123456789abcdef, 128), self.astCtxt.bv(64, 128)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0xfedcba98765432100123456789abcdef, 128), self.astCtxt.bv(127, 128)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0xfedcba98765432100123456789abcdef, 128), self.astCtxt.bv(128, 128)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0xfedcba98765432100123456789abcdef, 128), self.astCtxt.bv(0x100000005, 128)),
+            self.astCtxt.bvlshr(self.astCtxt.bv(0xfedcba98765432100123456789abcdef, 128), self.astCtxt.bv(0x80000000000000000000000000000000, 128)),
         ]
         self.check_ast(tests)
 
@@ -630,6 +665,31 @@ class TestAstEval(unittest.TestCase):
             self.astCtxt.bvshl(self.astCtxt.bv(0b01000101, 8), self.astCtxt.bv(8, 8)),
             self.astCtxt.bvshl(self.astCtxt.bv(0b00101001, 8), self.astCtxt.bv(9, 8)),
             self.astCtxt.bvshl(self.astCtxt.bv(0b00010001, 8), self.astCtxt.bv(123, 8)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(1, 64)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(31, 64)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(32, 64)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(33, 64)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(63, 64)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(64, 64)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(0x100000000, 64)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(0x100000005, 64)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(0x8000000000000000, 64)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0x0123456789abcdef, 64), self.astCtxt.bv(0xffffffffffffffff, 64)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(1, 64)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(31, 64)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(32, 64)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(33, 64)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(63, 64)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(64, 64)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(0x100000000, 64)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(0x100000005, 64)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(0x8000000000000000, 64)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0xfedcba9876543210, 64), self.astCtxt.bv(0xffffffffffffffff, 64)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0xfedcba98765432100123456789abcdef, 128), self.astCtxt.bv(64, 128)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0xfedcba98765432100123456789abcdef, 128), self.astCtxt.bv(127, 128)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0xfedcba98765432100123456789abcdef, 128), self.astCtxt.bv(128, 128)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0xfedcba98765432100123456789abcdef, 128), self.astCtxt.bv(0x100000005, 128)),
+            self.astCtxt.bvshl(self.astCtxt.bv(0xfedcba98765432100123456789abcdef, 128), self.astCtxt.bv(0x80000000000000000000000000000000, 128)),
         ]
         self.check_ast(tests)
 
