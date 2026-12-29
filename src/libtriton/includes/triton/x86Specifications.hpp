@@ -59,6 +59,9 @@ namespace triton {
           //! Converts a capstone's instruction id to a triton's instruction id.
           TRITON_EXPORT triton::uint32 capstoneInstructionToTritonInstruction(triton::uint32 id) const;
 
+          //! Returns the triton's instruction id of an SSE compare whose mnemonic holds the predicate (CMPLTPS, VCMPNGESD, ...).
+          TRITON_EXPORT triton::uint32 capstoneCompareToTritonInstruction(const std::string& mnemonic) const;
+
           //! Converts a capstone's prefix id to a triton's prefix id.
           TRITON_EXPORT triton::arch::x86::prefix_e capstonePrefixToTritonPrefix(triton::uint32 id) const;
       };
