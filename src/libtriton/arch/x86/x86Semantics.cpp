@@ -9498,10 +9498,7 @@ namespace triton {
 
         /* when source and destination operands are XMM registers */
         else if (dst.getBitSize() == triton::bitsize::dqword && src.getBitSize() == triton::bitsize::dqword) {
-          node = this->astCtxt->concat(
-                  this->astCtxt->extract(triton::bitsize::dqword-1, triton::bitsize::qword, this->symbolicEngine->getOperandAst(inst, dst)),
-                  this->astCtxt->extract(triton::bitsize::qword-1, 0, op2)
-                 );
+          node = this->astCtxt->zx(triton::bitsize::qword, this->astCtxt->extract(triton::bitsize::qword-1, 0, op2));
         }
 
         /* when source operand is XMM register and destination operand is memory location */
@@ -9623,10 +9620,19 @@ namespace triton {
         }
 
         /*
-         * F2 0F 10 /r MOVSD xmm1, xmm2
          * F2 0F 10 /r MOVSD xmm1, m64
          */
-        if (dst.getBitSize() == triton::bitsize::dqword) {
+        if (dst.getBitSize() == triton::bitsize::dqword && src.getType() == triton::arch::OP_MEM) {
+          auto op1  = this->symbolicEngine->getOperandAst(inst, src);
+          auto node = this->astCtxt->zx(triton::bitsize::qword, op1);
+          auto expr = this->symbolicEngine->createSymbolicExpression(inst, node, dst, "MOVSD operation");
+          expr->isTainted = this->taintEngine->taintAssignment(dst, src);
+        }
+
+        /*
+         * F2 0F 10 /r MOVSD xmm1, xmm2
+         */
+        else if (dst.getBitSize() == triton::bitsize::dqword) {
           auto op1  = this->symbolicEngine->getOperandAst(inst, src);
           auto op2  = this->symbolicEngine->getOperandAst(dst);
 
